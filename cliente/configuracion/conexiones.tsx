@@ -277,7 +277,7 @@ function Fila(p: { fila: FilaConexion; comprobar: (forzar?: boolean) => Promise<
           {fila.nombre}
           <span className="sr-only">{fila.estado === "ok" ? ": funciona" : fila.estado === "atencion" ? ": te toca" : ": falla"}</span>
         </p>
-        <p className={`text-[13px] leading-[18px] [overflow-wrap:anywhere] ${prueba ? "font-medium text-atencion-texto" : "text-secundario"}`}>{prueba ? detalleQr(fila.detalle) : fila.detalle}</p>
+        <p className={`text-[13px] leading-[18px] [overflow-wrap:anywhere] ${prueba ? "font-medium text-atencion-texto" : "text-secundario"}`}>{fila.detalle}</p>
         {error && (
           <p role="alert" className={`${ESTILOS_TOQUE.error} mt-1`}>
             {error}
@@ -386,11 +386,6 @@ function MensajesAprobados(): JSX.Element {
       )}
     </section>
   );
-}
-
-/** El servidor aún llama «Modo prueba» a la conexión por QR: aquí se lee «Por QR · WAHA». */
-function detalleQr(detalle: string): string {
-  return detalle.replace(/^Modo prueba\b/, "Por QR · WAHA");
 }
 
 /** El bloque de WAHA en Ajustes. */

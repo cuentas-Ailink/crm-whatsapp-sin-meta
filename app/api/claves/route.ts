@@ -5,6 +5,7 @@ import { modeloEfectivo } from "@/lib/configuracion";
 import { configuracionActiva } from "@/lib/configuracion-servidor";
 import { ErrorCrm, explicar, type CodigoError, type ErrorExplicado } from "@/lib/errores";
 import { appDelToken, caducidad, comprobarSecreto } from "@/lib/meta";
+import { modoWhatsApp } from "@/lib/modo-prueba";
 import { abrirTunel } from "@/lib/tunel";
 
 // Las claves que se pegan en la app, una a una: cada campo se guarda en cuanto se pega, con lo que se
@@ -150,6 +151,7 @@ async function claveNgrok(valor: string): Promise<Respuesta> {
   if (dominio) return Response.json({ ...listo, nota: `No hace falta túnel: tu servidor recibe los mensajes en https://${dominio}` });
   const publica = process.env.CRM_URL_PUBLICA?.trim();
   if (publica) return Response.json({ ...listo, nota: `No hace falta túnel: los mensajes llegan a ${publica}` });
+  if (modoWhatsApp() === "prueba") return Response.json({ ...listo, nota: "Con WhatsApp por QR (WAHA) no hace falta túnel: se abre si pasas a la vía oficial" });
   const tunel = await abrirTunel({ token: valor });
   if (tunel.abierto) return Response.json({ ...listo, nota: "Túnel abierto: los mensajes llegan a este ordenador" });
   const error = tunel.error ?? explicar("desconocido");

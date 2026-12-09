@@ -17,7 +17,8 @@ export type IdSeccion = "galeria" | "estudio" | "proceso";
 export function seccionesVisibles(p: Portada): { id: IdSeccion; nombre: string; numero: string }[] {
   const visibles: { id: IdSeccion; nombre: string }[] = [];
   if (p.galeria && p.galeria.tarjetas.length > 0) visibles.push({ id: "galeria", nombre: "Galería" });
-  if (p.estudio) visibles.push({ id: "estudio", nombre: "Estudio" });
+  // En el menú, el titular de la sección si es corto («La clínica»); si no, «Estudio».
+  if (p.estudio) visibles.push({ id: "estudio", nombre: p.estudio.titular.trim().length <= 18 ? p.estudio.titular.trim() : "Estudio" });
   visibles.push({ id: "proceso", nombre: p.proceso.titular });
   return visibles.map((s, i) => ({ ...s, numero: `${String(i + 2).padStart(2, "0")} /` }));
 }

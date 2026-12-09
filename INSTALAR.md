@@ -60,7 +60,7 @@ Al abrirse, el CRM te guía. Cada paso dice si ya está hecho, y cada error dice
 4. **Conecta tu asistente.** Pega tu «Clave de Claude». El CRM la comprueba al momento. Se guarda en cuanto la pegas y no se vuelve a enseñar entera.
 5. **Conecta tu WhatsApp con un QR.** Son cinco pasos dentro del CRM, y cada uno se marca solo:
    1. Docker Desktop: abierto en este ordenador (bloque 3). Si está cerrado, ábrelo; el CRM lo detecta solo.
-   2. Pulsa «Arrancar WAHA». La primera vez descarga alrededor de 1 GB y tarda unos minutos; el CRM te dice qué está haciendo.
+   2. Pulsa «Arrancar WAHA». La primera vez descarga unos 760 MB (ocupa unos 3 GB en el disco) y tarda unos minutos; el CRM te dice qué está haciendo.
    3. Escribe los números permitidos mientras pruebas: al menos uno y como mucho diez. Tu asistente solo contesta a esos números.
    4. En el móvil que vas a conectar: WhatsApp → Ajustes (o el menú ⋮ en Android) → Dispositivos vinculados → Vincular un dispositivo. Escanea el QR del CRM.
    5. Conectado: el CRM enseña el número vinculado. Pulsa «Seguir».
@@ -99,7 +99,7 @@ Ningún paso pide editar `.env`. Lo primero es **Ajustes → Conexiones**: cada 
 |---|---|
 | El CRM dice que no encuentra Docker | Instala Docker Desktop (bloque 3) y ábrelo: el CRM lo detecta solo |
 | El CRM dice que Docker está parado | Abre Docker Desktop, espera a «Engine running» y vuelve a intentarlo |
-| La descarga de WAHA tarda mucho | La primera vez son alrededor de 1 GB. Deja el CRM abierto y espera |
+| La descarga de WAHA tarda mucho | La primera vez son unos 760 MB. Deja el CRM abierto y espera |
 | El QR no sale o la conexión falla | Comprueba que el ordenador tiene internet y pulsa otra vez «Arrancar WAHA». Si sigue, «Desvincular» en Ajustes → Conexiones y vuelve a escanear |
 | Escribes «Hola» y tu asistente no contesta | ¿Escribes desde un número de la lista? Quien no está en la lista no recibe respuesta. ¿Está tu clave de Claude en verde? |
 | WhatsApp ha bloqueado el número | No se puede arreglar desde el CRM. Conecta otro número dedicado o pasa a la vía oficial de Meta |

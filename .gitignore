@@ -72,9 +72,10 @@ leads-*.csv
 # ajustes personales de Claude Code
 .claude/settings.local.json
 CLAUDE.local.md
-# los negocios propios no se publican; el ejemplo, sí
+# los negocios propios no se publican; los ejemplos (la peluquería y la demo de la clínica capilar), sí
 negocios/*.json
 !negocios/ejemplo-peluqueria.json
+!negocios/clinica-capilar.json
 # fuera del repositorio público: la skill de programación, su candado y las notas de voz de prueba
 # (licencia desconocida; probar-claude.mjs se salta ese caso si no están)
 .agents/

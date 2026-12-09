@@ -3,8 +3,12 @@
 
 import { enmascararTelefono, normalizarTelefono, unificarTelefono } from "./regional";
 
-export const NO_DISPONIBLE_EN_PRUEBA = "No disponible en modo prueba";
+/** El principio de los errores de lo que es solo de la vía oficial (mensajes aprobados de Meta). */
+export const NO_DISPONIBLE_EN_PRUEBA = "No disponible con WhatsApp por QR (WAHA)";
 export const MAXIMO_PERMITIDOS = 10;
+
+/** La casilla de «acepto» antes de activar WhatsApp por QR: la pinta el navegador y la nombra el error del servidor. */
+export const TEXTO_ACEPTO_WAHA = "Entiendo que no es la vía oficial y usaré un número dedicado, nunca el personal";
 
 /** Lo que la puesta en marcha y Ajustes saben del modo prueba (GET /api/modo-prueba). */
 export interface EstadoModoPrueba {

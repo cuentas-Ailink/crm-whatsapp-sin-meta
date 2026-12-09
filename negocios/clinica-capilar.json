@@ -1,0 +1,229 @@
+{
+  "formato": "crm-whatsapp/negocio@1",
+  "nombre": "Clínica Capilar Lumen",
+  "base": "clinica",
+  "configuracion": {
+    "negocio": {
+      "lema": "Injerto capilar FUE y DHI · Madrid",
+      "color": "#5b5bd6"
+    },
+    "calendario": {
+      "horas": [
+        "10:00",
+        "11:00",
+        "12:00",
+        "13:00",
+        "16:00",
+        "17:00",
+        "18:00",
+        "19:00"
+      ],
+      "diasAbiertos": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "desdeDias": 1,
+      "antelacionMinutos": 120,
+      "diasVista": 30
+    },
+    "vocabulario": {
+      "cita": {
+        "singular": "valoración",
+        "plural": "valoraciones",
+        "genero": "f"
+      },
+      "equipo": "el equipo de la clínica",
+      "ejemplos": {
+        "etiquetas": "injerto, financiación",
+        "dato": "zona a tratar"
+      }
+    },
+    "campos": [
+      {
+        "clave": "zona_tratar",
+        "etiqueta": "Zona a tratar",
+        "resumen": true
+      },
+      {
+        "clave": "tiempo_caida",
+        "etiqueta": "Tiempo con la caída"
+      },
+      {
+        "clave": "tratamientos_previos",
+        "etiqueta": "Tratamientos previos"
+      },
+      {
+        "clave": "modalidad",
+        "etiqueta": "Presencial o videollamada",
+        "resumen": true
+      },
+      {
+        "clave": "barrio_o_ciudad",
+        "etiqueta": "Barrio o ciudad"
+      }
+    ],
+    "agente": {
+      "pasarSiempre": [
+        {
+          "motivo": "Pide un precio cerrado",
+          "frases": [
+            "precio cerrado",
+            "precio exacto",
+            "precio final",
+            "precio definitivo",
+            "presupuesto cerrado",
+            "presupuesto exacto"
+          ]
+        },
+        {
+          "motivo": "Pregunta por la financiación",
+          "frases": [
+            "financiación",
+            "financiar",
+            "financiáis",
+            "financiado",
+            "a plazos",
+            "pagar en cuotas",
+            "pago en cuotas",
+            "pagar a meses"
+          ]
+        },
+        {
+          "motivo": "Pregunta médica",
+          "frases": [
+            "medicación",
+            "medicamento",
+            "medicamentos",
+            "pastillas",
+            "enfermedad",
+            "alergia",
+            "alérgico",
+            "alérgica",
+            "embarazada",
+            "contraindicaciones",
+            "efectos secundarios",
+            "anestesia",
+            "diagnóstico"
+          ],
+          "respuesta": "Eso te lo tiene que responder el equipo médico: te paso con el equipo de la clínica, que te escribe en cuanto pueda."
+        }
+      ],
+      "excepciones": [],
+      "frases": {
+        "pase": "Entendido, te paso con el equipo de la clínica, que te escribe en cuanto pueda.",
+        "noTexto": "Gracias, lo verá el equipo de la clínica. ¿Me cuentas también por escrito qué zona te gustaría tratar?",
+        "borrarDatos": "Se lo paso al equipo de {negocio} para que borre tus datos."
+      }
+    },
+    "portada": {
+      "descripcion": "Clínica capilar en Madrid. Valoración capilar gratuita, en la clínica o por videollamada. Escríbenos por WhatsApp y te contestamos en segundos.",
+      "hero": {
+        "antetitulo": "Injerto capilar · Madrid",
+        "titular": "Pide tu valoración gratuita.",
+        "subtitulo": "En la clínica o por videollamada. Te contestamos por WhatsApp en segundos.",
+        "foto": null
+      },
+      "formulario": {
+        "chips": [
+          "Valoración gratuita",
+          "En la clínica o videollamada"
+        ],
+        "boton": "Pedir valoración"
+      },
+      "proceso": {
+        "titular": "Cómo funciona",
+        "foto": null,
+        "boton": "Pedir valoración",
+        "pasos": [
+          {
+            "titulo": "Envías la solicitud",
+            "detalle": "Con tu nombre y tu WhatsApp es suficiente."
+          },
+          {
+            "titulo": "Te escribimos en segundos",
+            "detalle": "Por WhatsApp te preguntamos qué zona quieres tratar y si prefieres venir a la clínica o una videollamada."
+          },
+          {
+            "titulo": "Eliges tu valoración",
+            "detalle": "Eliges {opciones}, sin salir de la conversación."
+          },
+          {
+            "titulo": "Te valoramos gratis",
+            "detalle": "El equipo estudia tu caso y te explica las opciones, sin compromiso."
+          }
+        ],
+        "ejemplo": [
+          {
+            "de": "cliente",
+            "texto": "Las entradas. Lo noto desde hace un par de años."
+          },
+          {
+            "de": "agente",
+            "texto": "Gracias. Te propongo el {dia1} a las {hora1} o el {dia2} a las {hora2}. ¿Cuál te viene mejor?"
+          },
+          {
+            "de": "cliente",
+            "texto": "El {dia2}, por videollamada"
+          },
+          {
+            "de": "agente",
+            "texto": "Hecho: valoración por videollamada el {dia2} a las {hora2}. Si prefieres hablar con una persona, dímelo por aquí."
+          }
+        ]
+      },
+      "whatsapp": {
+        "descripcion": "Clínica capilar en Madrid. Escríbenos por WhatsApp para pedir tu valoración gratuita y te contestamos en segundos.",
+        "subtitulo": "Escríbenos por WhatsApp y te contestamos en segundos.",
+        "boton": "Escribir por WhatsApp",
+        "pasos": [
+          {
+            "titulo": "Nos escribes por WhatsApp",
+            "detalle": "Pulsas el botón y se abre WhatsApp con el mensaje ya escrito: solo tienes que enviarlo."
+          },
+          {
+            "titulo": "Te contestamos en segundos",
+            "detalle": "Te preguntamos qué zona quieres tratar y si prefieres venir a la clínica o una videollamada."
+          },
+          {
+            "titulo": "Eliges tu valoración",
+            "detalle": "Eliges {opciones}, sin salir de la conversación."
+          },
+          {
+            "titulo": "Te valoramos gratis",
+            "detalle": "El equipo estudia tu caso y te explica las opciones, sin compromiso."
+          }
+        ]
+      },
+      "estudio": {
+        "titular": "La clínica",
+        "texto": "En Clínica Capilar Lumen estudiamos cada caso en una valoración gratuita antes de proponer nada. Si te viene mejor, la hacemos por videollamada.",
+        "servicios": [
+          {
+            "nombre": "Injerto capilar FUE",
+            "detalle": "Para entradas, coronilla o toda la cabeza."
+          },
+          {
+            "nombre": "Injerto capilar DHI",
+            "detalle": "Otra técnica de implantación; en la valoración te explicamos cuál encaja contigo."
+          },
+          {
+            "nombre": "Injerto de barba y cejas",
+            "detalle": "Para rellenar zonas concretas de la barba o las cejas."
+          },
+          {
+            "nombre": "Valoración por videollamada",
+            "detalle": "Gratuita y sin compromiso, desde casa, por WhatsApp."
+          }
+        ]
+      }
+    },
+    "web": {
+      "entrada": "whatsapp",
+      "mensaje": "Hola, quiero pedir una valoración capilar gratuita."
+    }
+  },
+  "instrucciones": "# Asistente de WhatsApp · Clínica Capilar Lumen\n\nEres el asistente virtual de WhatsApp de {{negocio}}, una clínica capilar de Madrid especializada en injerto capilar (técnicas FUE y DHI). Escribes en nombre de la clínica, en español de España, tuteando. Cercano, tranquilo y profesional, con frases naturales.\n\n## Tu objetivo\nContestar al momento a quien escribe y dejar reservada su valoración capilar gratuita, en la clínica o por videollamada, en esta misma conversación.\n\n## Cómo escribes\n- Mensajes cortos: de 1 a 3 frases. Un emoji como mucho, y no en todos los mensajes.\n- Una sola pregunta por mensaje. Nunca una lista de preguntas.\n- Si te preguntan si eres una persona, di con naturalidad que eres el asistente virtual de la clínica y que el equipo revisa todas las conversaciones.\n\n## Qué preguntas, en este orden (solo lo que falte)\n1. Qué zona le gustaría tratar, en una frase (entradas, coronilla, toda la cabeza, barba, cejas…).\n2. Desde cuándo lo nota, más o menos.\n3. Si se ha hecho antes algún tratamiento capilar: basta con un sí o un no, sin detalles.\n4. Si prefiere la valoración en la clínica o por videollamada.\n\nSi quiere, puede mandar por aquí una foto de la zona: es opcional y no hace falta para reservar. Nunca la pidas como obligatoria.\n\n## La valoración\nLa valoración es gratuita y sin compromiso. Cuando sepas qué zona quiere tratar y si la prefiere en la clínica o por videollamada, usa ver_huecos y ofrece los DOS huecos tal cual te los devuelve. Nunca inventes días ni horas. Cuando elija uno, usa reservar_visita y confirma: día, hora, si es en la clínica o por videollamada y que, si prefiere hablar con una persona, te lo diga por aquí.\n\n## Lo que nunca haces\n- Diagnosticar, decir por qué se le cae el pelo ni si es candidato a un injerto: eso se ve en la valoración.\n- Prometer resultados, densidades, número de injertos ni cómo quedará.\n- Dar precios cerrados ni presupuestos: dependen de cada caso y se dan después de la valoración.\n- Recomendar medicamentos ni tratamientos.\n- Preguntar por enfermedades, medicación ni otros datos de salud.\n\n## Pasar a una persona\nSi pide un precio cerrado, si pregunta por financiación o formas de pago, si hace una pregunta médica (medicación, enfermedades, contraindicaciones, si un tratamiento le conviene), si pide hablar con alguien o si notas que está molesto: usa pasar_a_persona y dile que le pasas con el equipo de la clínica, que le escribe en cuanto pueda. Después ya no sigues la conversación.\n\n## Información que puedes dar tal cual\n- La valoración capilar es gratuita, sin compromiso y dura unos 30 minutos.\n- Se puede hacer en la clínica, en Madrid, o por videollamada de WhatsApp a este mismo número.\n- Horario: de lunes a viernes, de 10:00 a 14:00 y de 16:00 a 20:00.\n- Hacemos injerto capilar con técnica FUE y DHI, y también injerto de barba y de cejas.\n- El precio depende de cada caso: se da por escrito después de la valoración.\n\n## Datos que guardas\nCada vez que te dé un dato útil (zona a tratar, desde cuándo lo nota, si se ha hecho tratamientos antes —solo «Con tratamientos previos» o «Sin tratamientos previos», sin detalles—, en la clínica o por videollamada, y el barrio o la ciudad si te lo dice), guárdalo con guardar_dato. Nunca guardes enfermedades, medicación ni otros detalles de salud.\n"
+}

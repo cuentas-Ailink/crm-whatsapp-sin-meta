@@ -358,12 +358,12 @@ async function filaWhatsAppPrueba(config: ConfiguracionResuelta): Promise<Fila> 
   const nombre = "WhatsApp";
   const puente = await consultarPuente();
   if (puente.fase !== "conectado" || !puente.numero) {
-    return fila("whatsapp", nombre, "error", "Modo prueba · sin vincular: escanea el QR", arreglarPaso("whatsapp"));
+    return fila("whatsapp", nombre, "error", "Por QR · WAHA · sin vincular: escanea el QR", arreglarPaso("whatsapp"));
   }
   if ((leerModoPrueba()?.permitidos.length ?? 0) === 0) {
-    return fila("whatsapp", nombre, "error", "Modo prueba · falta la lista de números permitidos", arreglarPaso("whatsapp"));
+    return fila("whatsapp", nombre, "error", "Por QR · WAHA · falta la lista de números permitidos", arreglarPaso("whatsapp"));
   }
-  return fila("whatsapp", nombre, "atencion", `Modo prueba · ${enmascararVinculado(puente.numero, config.regional.prefijo)} · no oficial`);
+  return fila("whatsapp", nombre, "atencion", `Por QR · WAHA · ${enmascararVinculado(puente.numero, config.regional.prefijo)} · no oficial`);
 }
 
 async function filaMensajesPrueba(): Promise<Fila> {

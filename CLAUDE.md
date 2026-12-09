@@ -50,7 +50,7 @@ Lo que no está en Ajustes se cambia con `negocios/*.json` y `node scripts/confi
 
 **Reglas del contenido de un negocio:**
 
-- Un negocio nuevo no cambia código ni `perfiles/`: solo su archivo de `negocios/`.
+- Un negocio nuevo no cambia código ni `perfiles/`: solo su archivo de `negocios/`. La excepción es la demo de la clínica capilar (`negocios/clinica-capilar.json`): trae sus propios ejemplos en código (`lib/semillas/clinica-capilar.ts`), que se eligen por su perfil (la línea 1 de sus instrucciones) en `lib/semillas/index.ts`. Los demás negocios usan los ejemplos de su base.
 - Nunca cambies la línea 1 de `agente.md` (es el perfil: cada cliente queda ligado a él).
 - No te inventes precios. Nada de datos de salud en los ejemplos.
 - Nunca prometas recordatorios, llamadas ni «hoy mismo»: el CRM no los hace.

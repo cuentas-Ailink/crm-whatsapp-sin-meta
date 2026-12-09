@@ -64,6 +64,7 @@ export const TEXTOS_WAHA = {
   sinEspacio: "No queda espacio en el disco para WAHA (necesita unos 3 GB). Libera espacio y vuelve a intentarlo.",
   puertoOcupado: (puerto: number) => `El puerto ${puerto} de este ordenador ya lo usa otro programa. Ciérralo, o pon otro puerto en PUERTO_WAHA y vuelve a abrir el CRM.`,
   carpetaNoCompartida: "Docker Desktop no deja usar la carpeta del CRM. En Docker Desktop → Settings → Resources → File sharing, añade la carpeta del CRM y vuelve a intentarlo.",
+  dockerCerrado: "Docker Desktop se ha cerrado mientras preparaba WAHA. Ábrelo, espera a «Engine running» y vuelve a intentarlo.",
   sinPermiso: "Tu usuario no tiene permiso para usar Docker. En Linux, añádelo al grupo «docker», cierra la sesión y vuelve a entrar.",
   noArranca: "WAHA no ha arrancado a tiempo. Mira que Docker Desktop esté abierto y vuelve a intentarlo.",
   noSeHaPodido: "No se ha podido arrancar WAHA. Vuelve a intentarlo en un momento.",
@@ -226,6 +227,8 @@ function errorDeDocker(errores: string): string {
   if (/port is already allocated|address already in use|bind.*failed/i.test(errores)) return TEXTOS_WAHA.puertoOcupado(puertoWaha());
   if (/mounts denied|not shared from the host|file sharing/i.test(errores)) return TEXTOS_WAHA.carpetaNoCompartida;
   if (/permission denied.*docker\.sock/i.test(errores)) return TEXTOS_WAHA.sinPermiso;
+  // Antes que «sin internet»: con Docker cerrado, el error también puede decir «connection refused».
+  if (/Cannot connect to the Docker daemon|Is the docker daemon running|docker daemon is not running|error during connect/i.test(errores)) return TEXTOS_WAHA.dockerCerrado;
   if (/dial tcp|no such host|i\/o timeout|TLS handshake|network is unreachable|connection refused|EAI_AGAIN|ENOTFOUND/i.test(errores)) return TEXTOS_WAHA.sinInternet;
   return TEXTOS_WAHA.noSeHaPodido;
 }
@@ -244,7 +247,7 @@ async function asegurarImagen(imagen: string): Promise<void> {
   if ((await docker(["image", "inspect", "--format", "{{.Id}}", imagen])).codigo === 0) return;
   const texto = `Descargando WAHA (unos ${megas(MEGAS_DESCARGA_WAHA)}, solo la primera vez)…`;
   pasoInstalacion(texto);
-  log(`Modo prueba: ${texto}`);
+  log(`WhatsApp por QR: ${texto}`);
   const partes = new Set<string>();
   const hechas = new Set<string>();
   const r = await docker(["pull", imagen], {
@@ -435,7 +438,7 @@ export function prepararModoPrueba(o: { arrancar?: () => Promise<void> } = {}): 
       await asegurarContenedor(imagen, clave);
       pasoInstalacion("Esperando a que WAHA conteste…");
       const datos = await esperarWaha();
-      log(`Modo prueba: WAHA ${datos.version} (${datos.motor}) en marcha`);
+      log(`WhatsApp por QR: WAHA ${datos.version} (${datos.motor}) en marcha`);
       limpiarRestosAntiguos();
     }
     await arrancar();
@@ -460,9 +463,9 @@ export function prepararModoPrueba(o: { arrancar?: () => Promise<void> } = {}): 
 function limpiarRestosAntiguos(): void {
   for (const carpeta of [path.join(carpetaModoPrueba(), "sesion"), path.join(/*turbopackIgnore: true*/ process.cwd(), ".herramientas", "modo-prueba")]) {
     try {
-      if (existsSync(carpeta)) {
-        rmSync(carpeta, { recursive: true, force: true });
-        log("Modo prueba: borrados los restos de la versión anterior");
+      if (existsSync(/*turbopackIgnore: true*/ carpeta)) {
+        rmSync(/*turbopackIgnore: true*/ carpeta, { recursive: true, force: true });
+        log("WhatsApp por QR: borrados los restos de la versión anterior");
       }
     } catch {
       // No pasa nada si se quedan: no se usan.

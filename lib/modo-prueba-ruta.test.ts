@@ -9,6 +9,7 @@ import { buzon } from "./buzon";
 import { configuracionParaPintar } from "./configuracion-servidor";
 import { activarModoPrueba, archivoModoPrueba, guardarPermitidos, leerModoPrueba, modoWhatsApp } from "./modo-prueba";
 import { desvincularPuente, prepararModoPrueba, quitarWaha } from "./modo-prueba-puente";
+import { TEXTO_ACEPTO_WAHA } from "./modo-prueba-reglas";
 
 // Las rutas del modo prueba (solo en local, nunca en modo servidor, nunca sin la casilla) y el
 // webhook en modo prueba: solo firma el puente y quien no está en la lista no existe.
@@ -56,11 +57,12 @@ const peticion = (cuerpo?: unknown, host = "localhost:8128") =>
   });
 
 describe("/api/modo-prueba", () => {
-  it("sin la casilla «Entiendo que es solo para probar» no se activa nada", async () => {
+  it("sin la casilla «Entiendo que no es la vía oficial…» no se activa nada", async () => {
     for (const cuerpo of [{ accion: "activar" }, { accion: "activar", acepto: "true" }, { accion: "activar", acepto: false }]) {
       const r = await POST(peticion(cuerpo));
       expect(r.status).toBe(400);
-      expect((await r.json()).campo).toBe("acepto");
+      // El error nombra la casilla tal como la ve la persona (TEXTO_ACEPTO_WAHA).
+      expect(await r.json()).toMatchObject({ campo: "acepto", error: `Marca «${TEXTO_ACEPTO_WAHA}» para seguir` });
     }
     expect(existsSync(archivoModoPrueba())).toBe(false);
     expect(modoWhatsApp()).toBe("oficial");
@@ -85,9 +87,11 @@ describe("/api/modo-prueba", () => {
     expect(texto).not.toContain("34600000001");
   });
 
-  it("las demás acciones piden antes elegir el modo prueba", async () => {
+  it("las demás acciones piden antes elegir WhatsApp por QR", async () => {
     for (const accion of ["preparar", "permitidos", "desvincular", "oficial"]) {
-      expect((await POST(peticion({ accion, numeros: ["612345678"] }))).status).toBe(409);
+      const r = await POST(peticion({ accion, numeros: ["612345678"] }));
+      expect(r.status).toBe(409);
+      expect((await r.json()).error).toBe("Primero elige WhatsApp por QR (WAHA)");
     }
     expect(prepararModoPrueba).not.toHaveBeenCalled();
     expect(desvincularPuente).not.toHaveBeenCalled();

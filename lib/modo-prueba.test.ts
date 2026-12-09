@@ -481,6 +481,8 @@ describe("Docker y WAHA", () => {
       [{ pull: () => mal("write /var/lib/docker/tmp/x: no space left on device") }, TEXTOS_WAHA.sinEspacio],
       [{ "image inspect": () => bien("x"), run: () => mal("Bind for 127.0.0.1:3000 failed: port is already allocated") }, TEXTOS_WAHA.puertoOcupado(waha!.puerto)],
       [{ "image inspect": () => bien("x"), run: () => mal("Mounts denied: The path /x is not shared from the host and is not known to Docker.") }, TEXTOS_WAHA.carpetaNoCompartida],
+      [{ pull: () => mal("Cannot connect to the Docker daemon at unix:///Users/ana/.docker/run/docker.sock. Is the docker daemon running?") }, TEXTOS_WAHA.dockerCerrado],
+      [{ pull: () => mal("error during connect: dial unix /var/run/docker.sock: connect: connection refused") }, TEXTOS_WAHA.dockerCerrado],
     ] as const) {
       llamadas = [];
       fijarDocker(dockerSimulado(respuestas as Parameters<typeof dockerSimulado>[0]));
@@ -589,7 +591,7 @@ describe("el puente con un WhatsApp de mentira", () => {
     expect(recibidos).toHaveLength(1);
   });
 
-  it("salida: texto a un permitido sale; a otro, 403; una plantilla, «No disponible en modo prueba»", async () => {
+  it("salida: texto a un permitido sale; a otro, 403; una plantilla, «No disponible con WhatsApp por QR (WAHA)»", async () => {
     const sinVincular = await pedir("/graph/modo-prueba/messages", { cuerpo: { type: "text", to: "34612345678", text: { body: "Hola" } } });
     expect(sinVincular.status).toBe(503);
     await pedir("/falso/vincular", { cuerpo: { numero: "34600000001" } });

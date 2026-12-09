@@ -1,6 +1,7 @@
 // El túnel que deja que Meta llegue a este ordenador, y la URL pública del CRM. Solo en el servidor.
 // El túnel se abre con la librería de ngrok dentro del propio servidor (nada de procesos aparte) y
-// nunca en las pruebas: con BD_LOCAL, CRM_DOMINIO o CRM_URL_PUBLICA no se abre nada.
+// nunca en las pruebas: con BD_LOCAL, CRM_DOMINIO o CRM_URL_PUBLICA no se abre nada. Con WhatsApp por
+// QR (WAHA) tampoco: los mensajes llegan por el puente local y no hay nada que abrir a internet.
 
 import { readFileSync } from "node:fs";
 import os from "node:os";
@@ -54,6 +55,18 @@ function variable(nombre: "CRM_DOMINIO" | "CRM_URL_PUBLICA"): string | null {
 /** Con BD_LOCAL, dominio propio o una URL pública fijada no hay túnel (I14). */
 function sinTunel(): boolean {
   return !!process.env.BD_LOCAL || !!variable("CRM_DOMINIO") || !!variable("CRM_URL_PUBLICA");
+}
+
+/**
+ * Con WhatsApp por QR (WAHA) no hay túnel. Con import dinámico: lib/modo-prueba ya importa este
+ * módulo (modoServidor) y así no hay un ciclo al cargar.
+ */
+async function conWaha(): Promise<boolean> {
+  try {
+    return (await import("./modo-prueba")).modoWhatsApp() === "prueba";
+  } catch {
+    return false;
+  }
 }
 
 /** Cómo está el túnel ahora. */
@@ -116,10 +129,15 @@ async function abrir(g: EstadoInterno, token: string): Promise<EstadoTunel> {
   return estadoTunel();
 }
 
-/** Abre el túnel de ngrok hacia este servidor. Nunca con BD_LOCAL, CRM_DOMINIO o CRM_URL_PUBLICA. */
+/** Abre el túnel de ngrok hacia este servidor. Nunca con BD_LOCAL, CRM_DOMINIO, CRM_URL_PUBLICA ni con WAHA. */
 export async function abrirTunel(o?: { token?: string }): Promise<EstadoTunel> {
   if (sinTunel()) return estadoTunel();
   const g = interno();
+  // Con WAHA, ni se abre ni se reintenta (un reintento pendiente de antes de elegirlo acaba aquí).
+  if (await conWaha()) {
+    cancelarReintento(g);
+    return estadoTunel();
+  }
   const token = o?.token ?? tokenNgrok();
   if (!token) {
     g.estado = {

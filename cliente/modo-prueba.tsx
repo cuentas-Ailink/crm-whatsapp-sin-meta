@@ -2,7 +2,7 @@
 
 import { Check, ExternalLink, Plus, RotateCw, X } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState, type JSX, type ReactNode } from "react";
-import { MAXIMO_PERMITIDOS, type EstadoModoPrueba } from "@/lib/modo-prueba-reglas";
+import { MAXIMO_PERMITIDOS, TEXTO_ACEPTO_WAHA, type EstadoModoPrueba } from "@/lib/modo-prueba-reglas";
 import { qrSvg } from "@/lib/qr";
 import { pedirRefrescoConexiones } from "@/lib/refresco-conexiones";
 import { formatoTelefono } from "@/lib/regional";
@@ -25,8 +25,8 @@ export const DESCARGAR_DOCKER = "https://www.docker.com/products/docker-desktop/
 /** El aviso honesto: antes de activar y en Ajustes. Sin dramatismo, pero a la vista. */
 export const TEXTO_AVISO_WAHA = "WAHA no es la vía oficial de WhatsApp. WhatsApp puede bloquear el número. Usa un número dedicado al negocio o de pruebas, nunca el personal.";
 
-/** Lo que dice la casilla de «acepto» antes de activar. */
-export const TEXTO_ACEPTO_WAHA = "Entiendo que no es la vía oficial y usaré un número dedicado, nunca el personal";
+/** Lo que dice la casilla de «acepto» antes de activar (vive en lib/: el servidor la nombra en su error). */
+export { TEXTO_ACEPTO_WAHA };
 
 // ─── Lo que cuenta el servidor ───────────────────────────────────────────────────────────────────
 

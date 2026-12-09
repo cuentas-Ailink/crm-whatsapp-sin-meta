@@ -54,7 +54,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  if (modoWhatsApp() === "prueba") return errorApi(409, `${NO_DISPONIBLE_EN_PRUEBA}: los mensajes aprobados son de WhatsApp oficial`);
+  if (modoWhatsApp() === "prueba") return errorApi(409, `${NO_DISPONIBLE_EN_PRUEBA}: los mensajes aprobados son de la vía oficial de Meta`);
   const cuerpo = (await request.json().catch(() => null)) as { crear?: unknown } | null;
   let app: PlantillaApp[];
   try {

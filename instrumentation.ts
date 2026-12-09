@@ -1,4 +1,5 @@
-// Al arrancar el servidor: abre el túnel (si hace falta) y avisa a Meta de dónde está el CRM.
+// Al arrancar el servidor: abre el túnel (si hace falta) y avisa a Meta de dónde está el CRM. Con
+// WhatsApp por QR (WAHA) no hay túnel aunque haya clave de ngrok: los mensajes llegan por el puente local.
 // register() tiene que acabar antes de que el servidor conteste, y Meta comprueba el webhook
 // llamando a este mismo servidor: nada que dependa de la red se espera aquí.
 // En modo servidor (CRM_DOMINIO) no hay túnel: escribe el código de alta mientras no haya contraseña
@@ -6,6 +7,7 @@
 
 type ModuloTunel = typeof import("./lib/tunel");
 type ModuloMeta = typeof import("./lib/meta");
+type ModuloModoPrueba = typeof import("./lib/modo-prueba");
 type Pedir = typeof import("node:http").request;
 
 const ESPERA_MS = 500;
@@ -51,7 +53,7 @@ async function servidorListo(url: string, dominio?: { host: string; pedir: Pedir
   return false;
 }
 
-async function arrancarConexiones(tunel: ModuloTunel, meta: ModuloMeta, dominio?: { host: string; pedir: Pedir }): Promise<void> {
+async function arrancarConexiones(tunel: ModuloTunel, meta: ModuloMeta, modoPrueba: ModuloModoPrueba, dominio?: { host: string; pedir: Pedir }): Promise<void> {
   try {
     const puerto = process.env.PUERTO || "8000";
     if (!(await servidorListo(`http://127.0.0.1:${puerto}/api/estado?solo=firma`, dominio))) return;
@@ -60,6 +62,8 @@ async function arrancarConexiones(tunel: ModuloTunel, meta: ModuloMeta, dominio?
       const publica = tunel.urlPublica();
       if (publica && e.WHATSAPP_TOKEN && e.META_APP_SECRET && e.WHATSAPP_BUSINESS_ACCOUNT_ID) await meta.alAbrirTunel(publica);
       tunel.estadoAcceso();
+    } else if (modoPrueba.modoWhatsApp() === "prueba") {
+      // WAHA: nada que abrir a internet.
     } else if (tunel.tokenNgrok()) {
       // Al abrirse avisa a Meta y comprueba el acceso. Un segundo register() no abre otro: el estado
       // del túnel vive en globalThis.
@@ -113,12 +117,12 @@ export async function register() {
         const [modoPrueba, puente] = await Promise.all([import("./lib/modo-prueba"), import("./lib/modo-prueba-puente")]);
         if (modoPrueba.modoWhatsApp() === "prueba" && puente.herramientaLista()) void puente.arrancarPuente().catch(() => undefined);
       } catch (error) {
-        avisoRojo(`No se ha podido arrancar el modo prueba: ${error instanceof Error ? error.name : "error"}`);
+        avisoRojo(`No se ha podido arrancar WhatsApp por QR (WAHA): ${error instanceof Error ? error.name : "error"}`);
       }
     }
-    const [tunel, meta, http] = await Promise.all([import("./lib/tunel"), import("./lib/meta"), import("node:http")]);
+    const [tunel, meta, modoPrueba, http] = await Promise.all([import("./lib/tunel"), import("./lib/meta"), import("./lib/modo-prueba"), import("node:http")]);
     // En modo servidor, la pregunta de «¿ya estás?» va con el Host del dominio (lo exige proxy.ts).
     const conHost = dominio && tunel.modoServidor() ? { host: dominio, pedir: http.request } : undefined;
-    void arrancarConexiones(tunel, meta, conHost); // nunca se espera: register() tiene que acabar antes de que el servidor conteste
+    void arrancarConexiones(tunel, meta, modoPrueba, conHost); // nunca se espera: register() tiene que acabar antes de que el servidor conteste
   }
 }

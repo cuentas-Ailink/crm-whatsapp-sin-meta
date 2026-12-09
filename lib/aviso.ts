@@ -76,12 +76,12 @@ export async function avisarComercial(lead: Lead, motivo: string, ultimoMensaje:
     if (modoWhatsApp() === "prueba") {
       // Modo prueba: un mensaje normal desde el móvil vinculado, solo a un número de la lista. Sin mensaje aprobado.
       if (!aDondeAvisaElModoPrueba(telefono)) {
-        logAviso("Modo prueba: el aviso no sale porque tu móvil de los avisos no está en la lista de números permitidos");
+        logAviso("WhatsApp por QR (WAHA): el aviso no sale porque tu móvil de los avisos no está en la lista de números permitidos");
         return;
       }
       const enPrueba = await enviarAviso(telefono, texto);
-      if (enPrueba.ok) log(`Aviso enviado por WhatsApp en modo prueba (${enmascarado})`);
-      else logError("al avisarte por WhatsApp en modo prueba", enPrueba.error);
+      if (enPrueba.ok) log(`Aviso enviado por WhatsApp por QR (${enmascarado})`);
+      else logError("al avisarte por WhatsApp por QR", enPrueba.error);
       return;
     }
     const resultado = await enviarAviso(telefono, texto);

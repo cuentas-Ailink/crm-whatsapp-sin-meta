@@ -77,9 +77,9 @@ export async function arrancarNucleo(o) {
         await new Promise((resolver) => setTimeout(resolver, REINTENTO_WEBHOOK_MS));
         return enviar();
       });
-      if (!r.ok) o.log(`El CRM ha respondido ${r.status} a un mensaje del modo prueba`);
+      if (!r.ok) o.log(`El CRM ha respondido ${r.status} a un mensaje de WhatsApp por QR`);
     } catch {
-      o.log("El CRM no contesta: se ha perdido un mensaje del modo prueba. Escríbelo otra vez en un momento.");
+      o.log("El CRM no contesta: se ha perdido un mensaje de WhatsApp por QR. Escríbelo otra vez en un momento.");
     }
   }
 
@@ -103,15 +103,15 @@ export async function arrancarNucleo(o) {
   async function atenderGraph(cuerpo) {
     const accion = accionDeGraph(cuerpo);
     if (accion.tipo === "plantilla") return [400, errorGraph(NO_DISPONIBLE)];
-    if (accion.tipo === "no-valida") return [400, errorGraph("El modo prueba no sabe enviar ese mensaje")];
-    if (estado.fase !== "conectado") return [503, errorGraph("WhatsApp no está vinculado: escanea el QR del modo prueba")];
+    if (accion.tipo === "no-valida") return [400, errorGraph("WhatsApp por QR (WAHA) no sabe enviar ese mensaje")];
+    if (estado.fase !== "conectado") return [503, errorGraph("WhatsApp no está vinculado: escanea el QR en Ajustes → Conexiones")];
     if (accion.tipo === "leido") {
       const id = idDeWamid(accion.wamid);
       if (id) await conexion.leer(id, accion.escribiendo).catch(() => undefined);
       return [200, { success: true }];
     }
     if (!estaPermitido(accion.to, permitidos())) {
-      o.log("Bloqueado un envío a un número que no está en la lista del modo prueba");
+      o.log("Bloqueado un envío a un número que no está en la lista de números permitidos");
       return [403, errorGraph(NO_PERMITIDO)];
     }
     const id = await conexion.enviar(accion.to, accion.texto);
@@ -154,7 +154,7 @@ export async function arrancarNucleo(o) {
       const media = req.method === "GET" && ruta.match(/^\/graph\/([^/]+)$/);
       if (media) {
         const mime = conexion.mimeDe(media[1]);
-        if (!mime) return json(404, errorGraph("Ese audio no ha pasado por el modo prueba"));
+        if (!mime) return json(404, errorGraph("Ese audio no ha pasado por WhatsApp por QR"));
         const host = req.headers.host;
         return json(200, { url: `http://${host}/archivo/${encodeURIComponent(media[1])}`, mime_type: mime });
       }
@@ -195,7 +195,7 @@ export async function arrancarNucleo(o) {
 
       return json(404, errorGraph("No encontrado"));
     } catch (error) {
-      return json(500, errorGraph(`Error del modo prueba: ${error?.message ?? error}`));
+      return json(500, errorGraph(`Error de WhatsApp por QR: ${error?.message ?? error}`));
     }
   });
 

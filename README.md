@@ -8,11 +8,11 @@ Sirve para cualquier negocio: clínica, reformas, inmobiliaria o el tuyo. Licenc
 
 > **Antes de nada.** WAHA no es la vía oficial de WhatsApp y WhatsApp puede bloquear el número que conectes. Usa un número dedicado al negocio o de pruebas, nunca tu número personal, y nada de envíos masivos. Lo explicamos sin rodeos en [Riesgos](#riesgos-sin-rodeos). La vía oficial de Meta sigue dentro del CRM para cuando la necesites.
 
-![Hoy: quién te espera, las citas de hoy y mañana y lo pendiente](capturas/hoy.png)
+![Hoy: quién te espera, las valoraciones de hoy y mañana y lo pendiente (demo de la clínica capilar)](capturas/hoy.png)
 
-![Clientes: con tu asistente, con visita y te toca](capturas/clientes.png)
+![Pacientes: con tu asistente, con valoración y te toca](capturas/clientes.png)
 
-![La ficha de un cliente: la conversación y sus datos](capturas/ficha.png)
+![La ficha de un paciente: la conversación con tu asistente y sus datos](capturas/ficha.png)
 
 ## Para quién es
 
@@ -54,6 +54,8 @@ La primera vez se abre la «Puesta en marcha». Primero eliges cómo conectar Wh
 3. **Conecta tu WhatsApp con un QR.** Lo tienes paso a paso justo debajo.
 4. **Tu primer WhatsApp.** Desde un número de tu lista, escribes «Hola» al WhatsApp que has conectado y ves cómo contesta tu asistente.
 
+![La puesta en marcha: conectar WhatsApp con un QR (WAHA) o por la vía oficial de Meta](capturas/puesta-en-marcha.png)
+
 Si te atascas, «Lo dejo para luego» y sigues otro día. Después, todo está en **Ajustes → Conexiones**: cada línea dice qué falla y, si se puede arreglar solo, tiene un botón «Arreglar».
 
 ## Conecta tu WhatsApp con WAHA, paso a paso
@@ -61,12 +63,14 @@ Si te atascas, «Lo dejo para luego» y sigues otro día. Después, todo está e
 Hace falta un móvil con WhatsApp y un número que no sea el tuyo personal: uno dedicado al negocio o uno de pruebas. En el CRM son cinco pasos, y cada uno se marca solo cuando está hecho:
 
 1. **Docker Desktop.** Instálalo desde [docker.com](https://www.docker.com/products/docker-desktop/) (el de Mac con chip Apple o con Intel, según tu Mac) y ábrelo. El CRM lo detecta solo y te dice si no está instalado o si está cerrado. WAHA vive dentro de Docker; tú no tienes que tocar nada ahí.
-2. **Arrancar WAHA.** Pulsa «Arrancar WAHA». El CRM descarga WAHA y lo pone en marcha, y te va diciendo qué está haciendo. La primera vez tarda unos minutos: la descarga es de alrededor de 1 GB y ocupa unos 4 GB en el disco.
+2. **Arrancar WAHA.** Pulsa «Arrancar WAHA». El CRM descarga WAHA y lo pone en marcha, y te va diciendo qué está haciendo. La primera vez tarda unos minutos: la descarga es de unos 760 MB y ocupa unos 3 GB en el disco.
 3. **Números permitidos mientras pruebas.** Al menos uno y como mucho diez: el tuyo y los de quien vaya a probarlo. Tu asistente solo contesta a esos números. Los demás chats del móvil no se leen, no se guardan y no se contestan.
 4. **Escanea el QR desde WhatsApp.** En el móvil que vas a conectar, abre WhatsApp → Ajustes (o el menú ⋮ en Android) → Dispositivos vinculados → Vincular un dispositivo, y apunta la cámara al QR del CRM.
 5. **Conectado.** El CRM enseña el número vinculado. Pulsa «Seguir» y, en el paso 4 de la puesta en marcha, escribe «Hola» desde otro móvil que esté en la lista al número que acabas de conectar. Tu asistente contesta en unos segundos y el cliente aparece en el panel.
 
 Todo esto queda después en Ajustes → Conexiones: la lista de números, «Desvincular» (cierra la sesión en el móvil y la borra de tu ordenador), el enlace al panel de WAHA y «Pasar a la vía oficial». En el panel, una línea te recuerda siempre que estás en «WhatsApp por QR (WAHA, no oficial)».
+
+![Ajustes → Conexiones con WhatsApp conectado por QR (WAHA)](capturas/ajustes.png)
 
 ## Cada día
 
@@ -218,6 +222,18 @@ Hoy el modo servidor solo funciona con la vía oficial de Meta. WAHA en el mismo
 En Ajustes eliges entre los cuatro tipos (Reformas, Inmobiliaria, Clínica u Otro) y cambias el nombre, el logo, el color, el país, el horario de citas y lo que hace tu asistente.
 
 Para ir más allá (cómo llamas a tus clientes y a tus citas, los datos de la ficha, los textos de la web, la regla de publicidad, un catálogo), abre Claude Code en la carpeta del CRM y pídeselo con tus palabras, por ejemplo «adapta el CRM a mi peluquería». Escribe un archivo en `negocios/` y lo aplica con `node scripts/configurar.mjs`; tienes un ejemplo en `negocios/ejemplo-peluqueria.json`. Los pasos que sigue están en [CLAUDE.md](CLAUDE.md#adaptar-el-crm-a-otro-negocio).
+
+### Probar la demo de la clínica capilar
+
+El repositorio trae un negocio de ejemplo completo, la «Clínica Capilar Lumen» (ficticia: injerto capilar FUE y DHI, valoración gratuita), con sus propios clientes, citas y conversaciones de ejemplo. Con el CRM abierto:
+
+```bash
+node scripts/configurar.mjs --url http://localhost:8000 --aplicar negocios/clinica-capilar.json --ejemplos sustituir
+```
+
+Cambia el negocio, las instrucciones de tu asistente y los clientes de ejemplo (los ejemplos de antes se borran; tus clientes de verdad no se tocan). Las capturas de este README son de esa demo, también la de su web:
+
+![La web de la clínica capilar con el botón de WhatsApp](capturas/portada.png)
 
 ## Cómo funciona
 

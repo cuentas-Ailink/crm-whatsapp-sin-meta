@@ -1938,7 +1938,7 @@ async function modoPrueba(estado) {
   await vaciar();
   await ajustesSimulador();
   try {
-    seccion("Modo prueba · una instalación nueva");
+    seccion("WhatsApp por QR · una instalación nueva");
     const limpio = estado?.pruebas === true && Object.values(estado?.puesta ?? {}).every((v) => v === false) && estado?.modoWhatsApp === "oficial";
     comprobar("sin nada hecho y en la vía oficial", limpio, JSON.stringify({ puesta: estado?.puesta, modoWhatsApp: estado?.modoWhatsApp }));
     if (!limpio) {
@@ -1946,25 +1946,25 @@ async function modoPrueba(estado) {
       process.exit(1);
     }
 
-    seccion("Modo prueba · el aviso");
+    seccion("WhatsApp por QR · el aviso");
     const sinCasilla = await modo({ accion: "activar" });
-    comprobar("sin «Entiendo que es solo para probar» no se activa", sinCasilla.status === 400 && sinCasilla.json?.campo === "acepto", sinCasilla.texto);
+    comprobar("sin «Entiendo que no es la vía oficial…» no se activa", sinCasilla.status === 400 && sinCasilla.json?.campo === "acepto" && /^Marca «Entiendo que no es la vía oficial y usaré un número dedicado, nunca el personal»/.test(sinCasilla.json?.error), sinCasilla.texto);
     comprobar("y sigue en la vía oficial", (await estadoApp())?.modoWhatsApp === "oficial");
     const desdeFuera = await fetch(`${APP}/api/modo-prueba`, { headers: { "X-Forwarded-Host": "demo.ngrok-free.app" } });
     comprobar("desde internet no se llega", desdeFuera.status === 404, String(desdeFuera.status));
     const activado = await modo({ accion: "activar", acepto: true });
-    comprobar("con la casilla se elige el modo prueba", activado.json?.ok === true && activado.json?.activo === true, activado.texto);
+    comprobar("con la casilla se elige WhatsApp por QR", activado.json?.ok === true && activado.json?.activo === true, activado.texto);
     comprobar("/api/estado lo dice", (await estadoApp())?.modoWhatsApp === "prueba");
     comprobar("el secreto se queda en su archivo, fuera de las respuestas", !activado.texto.includes(secreto()));
 
-    seccion("Modo prueba · tu negocio y tu asistente");
+    seccion("WhatsApp por QR · tu negocio y tu asistente");
     const clave = await api("/api/claves", { nombre: "ANTHROPIC_API_KEY", valor: "clave-de-prueba" });
     comprobar("la clave de Claude se guarda", clave.json?.ok === true, clave.texto);
     const perfilId = (await getJson("/api/configuracion"))?.activa?.perfil?.id;
     const negocio = await api("/api/configuracion", { perfilId, cambios: { negocio: { nombre: "Estudio de prueba" } } });
     comprobar("y el nombre del negocio", negocio.status === 200, negocio.texto);
 
-    seccion("Modo prueba · escanea el QR");
+    seccion("WhatsApp por QR · escanea el QR");
     const antesDeArrancar = (await modo()).json;
     comprobar("sin arrancar WAHA: listo para arrancarlo, sin datos de WAHA", antesDeArrancar?.instalacion?.fase === "preparada" && antesDeArrancar?.waha === null, JSON.stringify(antesDeArrancar?.instalacion));
     const preparado = await modo({ accion: "preparar" });
@@ -1987,7 +1987,7 @@ async function modoPrueba(estado) {
     comprobar("«Conectado» con el número tapado", conectado?.puente?.numero === "+34 6•• ••• ••1", JSON.stringify(conectado?.puente));
     comprobar("aún falta la lista: WhatsApp no está hecho", (await estadoApp())?.puesta?.whatsapp === false);
 
-    seccion("Modo prueba · números permitidos");
+    seccion("WhatsApp por QR · números permitidos");
     const vacia = await modo({ accion: "permitidos", numeros: [""] });
     comprobar("al menos uno", vacia.status === 400 && vacia.json?.error === "Escribe al menos un número", vacia.texto);
     const mal = await modo({ accion: "permitidos", numeros: ["12"] });
@@ -2005,14 +2005,14 @@ async function modoPrueba(estado) {
     }, 10_000);
     comprobar("la web lleva el botón de WhatsApp al móvil vinculado", !!webConBoton, (await portada()).html.match(/https:\/\/wa\.me\/[^"]*/)?.[0] ?? "sin enlace");
 
-    seccion("Modo prueba · Conexiones y la línea ámbar");
+    seccion("WhatsApp por QR · Conexiones y la línea ámbar");
     const sistema = await getJson("/api/sistema?forzar=1");
     const fila = sistema?.filas?.find((f) => f.id === "whatsapp");
-    comprobar("WhatsApp en ámbar: «Modo prueba · … · no oficial»", fila?.estado === "atencion" && fila?.detalle === "Modo prueba · +34 6•• ••• ••1 · no oficial", JSON.stringify(fila));
+    comprobar("WhatsApp en ámbar: «Por QR · WAHA · … · no oficial»", fila?.estado === "atencion" && fila?.detalle === "Por QR · WAHA · +34 6•• ••• ••1 · no oficial", JSON.stringify(fila));
     comprobar("los mensajes llegan del móvil de pruebas", sistema?.filas?.find((f) => f.id === "mensajes")?.estado === "ok", JSON.stringify(sistema?.filas));
     comprobar("sin la fila del número de prueba de Meta", sistema?.numeroDePrueba === false);
 
-    seccion("Modo prueba · quien no está en la lista no existe");
+    seccion("WhatsApp por QR · quien no está en la lista no existe");
     const leadsAntes = (await estadoApp())?.bd?.leads ?? 0;
     await puente("/falso/entrante", { de: OTRO, texto: "Hola, soy otro chat de ese móvil", nombre: "Otro" });
     await esperar(SILENCIO_MS + 1_500);
@@ -2026,9 +2026,9 @@ async function modoPrueba(estado) {
     await esperar(SILENCIO_MS + 500);
     comprobar("tampoco firmado directo al webhook", directo.status === 200 && (await leadDe(OTRO)) === undefined, String(directo.status));
     const conLaDeMeta = await postWebhook(cuerpoWebhook(CLIENTE, "Laura", { id: `wamid.${randomUUID()}`, timestamp: "1", type: "text", text: { body: "Hola" } }));
-    comprobar("la firma de Meta no vale en modo prueba", conLaDeMeta.status === 401, String(conLaDeMeta.status));
+    comprobar("la firma de Meta no vale con WhatsApp por QR", conLaDeMeta.status === 401, String(conLaDeMeta.status));
 
-    seccion("Modo prueba · tu primer WhatsApp");
+    seccion("WhatsApp por QR · tu primer WhatsApp");
     comprobar("falta el primer mensaje", (await estadoApp())?.puesta?.primerMensaje === false);
     await puente("/falso/entrante", { de: CLIENTE, texto: "Hola", nombre: "Laura" });
     const respuesta = await hasta(async () => (await enviadosDelPuente()).find((e) => e.tipo === "texto" && e.a === CLIENTE) ?? null, 20_000);
@@ -2045,22 +2045,22 @@ async function modoPrueba(estado) {
     comprobar("y la puesta en marcha se completa", !!primero);
     comprobar("sin número del negocio de Meta", (await estadoApp())?.numero === null);
 
-    seccion("Modo prueba · lo que necesita mensajes aprobados");
+    seccion("WhatsApp por QR · lo que necesita mensajes aprobados");
     const holaMundo = await api("/api/whatsapp/prueba", { telefono: "612345678" });
-    comprobar("«Enviarme un WhatsApp de prueba»: no disponible", holaMundo.status === 409 && /^No disponible en modo prueba/.test(holaMundo.json?.error), holaMundo.texto);
+    comprobar("«Enviarme un WhatsApp de prueba»: no disponible", holaMundo.status === 409 && /^No disponible con WhatsApp por QR \(WAHA\)/.test(holaMundo.json?.error), holaMundo.texto);
     const formulario = await api("/lead", { nombre: "Ana", telefono: "612345678", consentimiento: true });
-    comprobar("el formulario: no disponible", formulario.status === 409 && /^No disponible en modo prueba/.test(formulario.json?.error), formulario.texto);
+    comprobar("el formulario: no disponible", formulario.status === 409 && /^No disponible con WhatsApp por QR \(WAHA\)/.test(formulario.json?.error), formulario.texto);
     const plantillas = await api("/api/meta/plantillas", { crear: ["bienvenida"] });
     comprobar("crear mensajes aprobados: no disponible", plantillas.status === 409, plantillas.texto);
     const retomarGet = await api(`/api/retomar?leadId=${encodeURIComponent(lead?.id ?? "")}`);
-    comprobar("retomar: no disponible", retomarGet.status === 409 && /^No disponible en modo prueba/.test(retomarGet.json?.error), retomarGet.texto);
+    comprobar("retomar: no disponible", retomarGet.status === 409 && /^No disponible con WhatsApp por QR \(WAHA\)/.test(retomarGet.json?.error), retomarGet.texto);
     const meta = await api("/api/meta/conectar", { paso: "cuenta" });
-    comprobar("conectar Meta pide antes pasar a la vía oficial", meta.status === 400 && /modo prueba/.test(meta.json?.error), meta.texto);
+    comprobar("conectar Meta pide antes pasar a la vía oficial", meta.status === 400 && /«Pasar a la vía oficial»/.test(meta.json?.error) && !/modo prueba/i.test(meta.json?.error), meta.texto);
 
-    seccion("Modo prueba · el aviso al dueño");
+    seccion("WhatsApp por QR · el aviso al dueño");
     await api("/api/configuracion", { perfilId, sistema: { avisos: { comercial: { telefono: DUENO } } } });
     const fueraDeLista = await api("/api/avisos/prueba", {});
-    comprobar("si su móvil no está en la lista, no sale y lo dice", fueraDeLista.status === 409 && /lista de números permitidos/.test(fueraDeLista.json?.error), fueraDeLista.texto);
+    comprobar("si su móvil no está en la lista, no sale y lo dice", fueraDeLista.status === 409 && /lista de números permitidos/.test(fueraDeLista.json?.error) && !/modo prueba/i.test(fueraDeLista.json?.error), fueraDeLista.texto);
     comprobar("Ajustes lo sabe", (await modo()).json?.avisoPermitido === false);
     await modo({ accion: "permitidos", numeros: ["612 345 678", "612 345 679"] });
     const enLista = await api("/api/avisos/prueba", {});
@@ -2068,20 +2068,20 @@ async function modoPrueba(estado) {
     const alDueno = await hasta(async () => (await enviadosDelPuente()).find((e) => e.tipo === "texto" && e.a === DUENO) ?? null, 5_000);
     comprobar("desde el móvil vinculado", /Te toca/.test(alDueno?.texto ?? ""), JSON.stringify(alDueno));
 
-    seccion("Modo prueba · desvincular y volver a la vía oficial");
+    seccion("WhatsApp por QR · desvincular y volver a la vía oficial");
     const desvinculado = await modo({ accion: "desvincular" });
     comprobar("desvincular cierra la sesión y para el puente", desvinculado.json?.puente?.fase === "parado", desvinculado.texto);
     const puenteParado = await fetch(`${PUENTE}/estado`).then(() => false, () => true);
     comprobar("el puente ya no escucha", puenteParado);
     const fila2 = (await getJson("/api/sistema?forzar=1"))?.filas?.find((f) => f.id === "whatsapp");
-    comprobar("Conexiones pide escanear otra vez", fila2?.estado === "error" && /sin vincular/.test(fila2?.detalle ?? ""), JSON.stringify(fila2));
+    comprobar("Conexiones pide escanear otra vez", fila2?.estado === "error" && /^Por QR · WAHA · sin vincular/.test(fila2?.detalle ?? ""), JSON.stringify(fila2));
     const webSinMovil = await hasta(async () => {
       const p = await portada();
       return p.html.includes("WhatsApp todavía no está conectado.") && !p.html.includes("https://wa.me/") ? p : null;
     }, 5_000);
     comprobar("sin móvil vinculado, la web no lleva un enlace roto", !!webSinMovil);
     const oficial = await modo({ accion: "oficial" });
-    comprobar("pasar a oficial apaga el modo prueba", oficial.json?.activo === false && !existsSync(path.join(carpeta, "estado.json")), oficial.texto);
+    comprobar("pasar a oficial apaga WhatsApp por QR", oficial.json?.activo === false && !existsSync(path.join(carpeta, "estado.json")), oficial.texto);
     const despues = await estadoApp();
     comprobar("/api/estado vuelve a la vía oficial", despues?.modoWhatsApp === "oficial" && despues?.puesta?.whatsapp === false, JSON.stringify(despues?.puesta));
 

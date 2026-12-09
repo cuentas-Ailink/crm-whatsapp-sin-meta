@@ -89,7 +89,7 @@ export async function POST(request: Request) {
   if (!telefono) return errorApi(400, "Revisa el teléfono");
   const nombre = cuerpo.nombre === undefined || cuerpo.nombre === null ? "Prueba" : typeof cuerpo.nombre === "string" ? cuerpo.nombre.trim() : "";
   if (Array.from(nombre).length < 1 || Array.from(nombre).length > 40) return errorApi(400, "El nombre, de 1 a 40 letras");
-  if (modoWhatsApp() === "prueba") return errorApi(409, `${NO_DISPONIBLE_EN_PRUEBA}: este envío es de WhatsApp oficial; en modo prueba, escríbele «Hola» al móvil vinculado`);
+  if (modoWhatsApp() === "prueba") return errorApi(409, `${NO_DISPONIBLE_EN_PRUEBA}: este envío es de la vía oficial de Meta; escríbele «Hola» al móvil vinculado`);
   if (!metaConectada()) return errorApi(409, "Primero conecta tu WhatsApp");
   if (!puedeEnviar()) return errorApi(429, "Espera un minuto antes de enviar otra prueba");
 

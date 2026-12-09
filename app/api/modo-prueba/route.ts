@@ -5,8 +5,8 @@ import { configuracionParaPintar } from "@/lib/configuracion-servidor";
 import { log, logError } from "@/lib/log";
 import { activarModoPrueba, borrarModoPrueba, guardarPermitidos, leerModoPrueba } from "@/lib/modo-prueba";
 import { consultarInstalacion, consultarPuente, desvincularPuente, prepararModoPrueba, quitarWaha } from "@/lib/modo-prueba-puente";
-import { enmascararVinculado, estaPermitido, revisarPermitidos, type EstadoModoPrueba } from "@/lib/modo-prueba-reglas";
-import { modoServidor } from "@/lib/tunel";
+import { enmascararVinculado, estaPermitido, revisarPermitidos, TEXTO_ACEPTO_WAHA, type EstadoModoPrueba } from "@/lib/modo-prueba-reglas";
+import { abrirTunel, cerrarTunel, modoServidor, tokenNgrok } from "@/lib/tunel";
 
 // El «modo prueba» (WhatsApp vinculado con un QR por WAHA, no la vía oficial): elegirlo, arrancar
 // WAHA («preparar»), la lista de números permitidos, desvincular el móvil y volver a la vía oficial
@@ -18,7 +18,7 @@ export const dynamic = "force-dynamic";
 const ACCIONES = ["activar", "preparar", "permitidos", "desvincular", "oficial"] as const;
 type Accion = (typeof ACCIONES)[number];
 
-const SOLO_LOCAL = "El modo prueba solo funciona con el CRM abierto en este ordenador";
+const SOLO_LOCAL = "WhatsApp por QR (WAHA) solo funciona con el CRM abierto en este ordenador";
 const LOCALES = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
 function errorApi(status: number, error: string, extra: Omit<ErrorApi, "ok" | "error"> = {}): Response {
@@ -71,11 +71,13 @@ export async function POST(request: Request) {
 
   try {
     if (accion === "activar") {
-      if (cuerpo.acepto !== true) return errorApi(400, "Marca «Entiendo que es solo para probar» para seguir", { campo: "acepto" });
+      if (cuerpo.acepto !== true) return errorApi(400, `Marca «${TEXTO_ACEPTO_WAHA}» para seguir`, { campo: "acepto" });
       activarModoPrueba();
-      log("Modo prueba elegido: WhatsApp por QR, no la vía oficial");
+      // Con WAHA no hay túnel: si estaba abierto para Meta, se cierra.
+      await cerrarTunel();
+      log("WhatsApp por QR (WAHA) elegido: no es la vía oficial");
     } else if (!leerModoPrueba()) {
-      return errorApi(409, "Primero elige el modo prueba");
+      return errorApi(409, "Primero elige WhatsApp por QR (WAHA)");
     } else if (accion === "preparar") {
       prepararModoPrueba();
     } else if (accion === "permitidos") {
@@ -85,15 +87,17 @@ export async function POST(request: Request) {
       guardarPermitidos(revisados.numeros);
     } else if (accion === "desvincular") {
       await desvincularPuente();
-      log("Modo prueba: móvil desvinculado y su sesión de WAHA borrada");
+      log("WhatsApp por QR (WAHA): móvil desvinculado y su sesión de WAHA borrada");
     } else {
       await desvincularPuente();
       await quitarWaha();
       borrarModoPrueba();
-      log("Vuelta a WhatsApp oficial: WAHA parado y la conexión por QR apagada");
+      log("Vuelta a la vía oficial: WAHA parado y la conexión por QR apagada");
+      // Como al arrancar en la vía oficial: con clave de ngrok, el túnel vuelve (sin esperarlo).
+      if (tokenNgrok()) void abrirTunel().catch(() => undefined);
     }
   } catch (error) {
-    logError(`en el modo prueba (${accion})`, error);
+    logError(`con WhatsApp por QR (WAHA) (${accion})`, error);
     return errorApi(500, "No se ha podido hacer. Vuelve a intentarlo en un momento.");
   }
   cambioDeSistema();

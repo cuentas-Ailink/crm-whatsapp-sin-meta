@@ -36,7 +36,7 @@ function fuenteRecortada(fuente: unknown): Record<string, string> | undefined {
 export async function POST(request: Request) {
   // El formulario empieza con la bienvenida, un mensaje aprobado de Meta: en el modo prueba no existe.
   if (modoWhatsApp() === "prueba") {
-    return Response.json({ ok: false, error: `${NO_DISPONIBLE_EN_PRUEBA}: el formulario necesita WhatsApp oficial` } satisfies ErrorApi, { status: 409 });
+    return Response.json({ ok: false, error: `${NO_DISPONIBLE_EN_PRUEBA}: el formulario necesita la vía oficial de Meta` } satisfies ErrorApi, { status: 409 });
   }
   const cuerpo = await request.json().catch(() => undefined);
   if (!cuerpo || typeof cuerpo !== "object") {

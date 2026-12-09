@@ -152,7 +152,7 @@ const nuevaClave = () => randomBytes(32).toString("base64url");
 
 /** Elige el modo prueba (el dueño ha marcado la casilla del aviso). Conserva las claves y la lista que hubiera. */
 export function activarModoPrueba(ahora = Date.now()): ConfigModoPrueba {
-  if (modoServidor()) throw new Error("El modo prueba solo funciona en este ordenador");
+  if (modoServidor()) throw new Error("WhatsApp por QR (WAHA) solo funciona en este ordenador");
   const antes = leerModoPrueba();
   return escribir({
     version: 1,
@@ -167,13 +167,13 @@ export function activarModoPrueba(ahora = Date.now()): ConfigModoPrueba {
 /** La clave de WAHA; si el archivo es de antes de WAHA y no la tiene, la crea y la guarda. */
 export function asegurarClaveWaha(): string {
   const actual = leerModoPrueba();
-  if (!actual) throw new Error("El modo prueba no está elegido");
+  if (!actual) throw new Error("WhatsApp por QR (WAHA) no está elegido");
   return actual.claveWaha || escribir({ ...actual, claveWaha: nuevaClave() }).claveWaha;
 }
 
 export function guardarPermitidos(numeros: string[]): ConfigModoPrueba {
   const actual = leerModoPrueba();
-  if (!actual) throw new Error("El modo prueba no está elegido");
+  if (!actual) throw new Error("WhatsApp por QR (WAHA) no está elegido");
   return escribir({ ...actual, permitidos: [...numeros] });
 }
 

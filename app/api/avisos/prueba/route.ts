@@ -53,7 +53,7 @@ export async function POST(request: Request) {
   if (!telefono) return errorApi(409, "Pon antes tu móvil");
   const prueba = modoWhatsApp() === "prueba";
   if (prueba && !aDondeAvisaElModoPrueba(telefono)) {
-    return errorApi(409, "Modo prueba: los avisos solo llegan a un número de la lista de números permitidos. Añádelo en Ajustes → Conexiones.");
+    return errorApi(409, "Con WhatsApp por QR (WAHA), los avisos solo llegan a un número de la lista de números permitidos. Añádelo en Ajustes → Conexiones.");
   }
   if (!puedeEnviar()) return errorApi(429, "Espera un minuto antes de enviar otra prueba");
 

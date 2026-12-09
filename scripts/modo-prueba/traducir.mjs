@@ -5,8 +5,8 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 /** Lo que dice el puente cuando el CRM pide algo que necesita los mensajes aprobados de Meta. */
-export const NO_DISPONIBLE = "No disponible en modo prueba";
-export const NO_PERMITIDO = "Ese número no está en la lista de números permitidos del modo prueba";
+export const NO_DISPONIBLE = "No disponible con WhatsApp por QR (WAHA)";
+export const NO_PERMITIDO = "Ese número no está en la lista de números permitidos";
 
 /** Igual que unificarTelefono (lib/regional.ts): los móviles de México llegan como 521… y se guardan sin el 1. */
 export function unificar(telefono) {

@@ -1,6 +1,8 @@
+import { mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { activarModoPrueba } from "./modo-prueba";
 import { abrirTunel, cerrarTunel, estadoAcceso, estadoTunel, modoServidor, tokenNgrok, urlPublica } from "./tunel";
 
 const ngrok = vi.hoisted(() => ({ forward: vi.fn() }));
@@ -15,6 +17,7 @@ vi.mock("./meta", () => meta);
 const CASA = "/casa/de/prueba";
 const plataforma = Object.getOwnPropertyDescriptor(process, "platform")!;
 let salida: string[];
+let carpetaModoPrueba: string;
 let accesos: string[];
 let respuestaAcceso: () => Promise<Response>;
 
@@ -28,6 +31,10 @@ function fingirPlataforma(valor: string) {
 
 beforeEach(() => {
   delete (globalThis as { __tunel?: unknown }).__tunel;
+  // Nunca la carpeta de datos de verdad: ahí puede estar elegido WhatsApp por QR (WAHA).
+  carpetaModoPrueba = mkdtempSync(path.join(os.tmpdir(), "crm-tunel-"));
+  vi.stubEnv("DIR_MODO_PRUEBA", carpetaModoPrueba);
+  delete (globalThis as { __modoPrueba?: unknown }).__modoPrueba;
   for (const nombre of ["NGROK_AUTHTOKEN", "NGROK_DOMAIN", "CRM_DOMINIO", "CRM_URL_PUBLICA", "PUERTO"]) vi.stubEnv(nombre, undefined);
   vi.stubEnv("BD_LOCAL", "");
   vi.spyOn(os, "homedir").mockReturnValue(CASA);
@@ -54,6 +61,7 @@ beforeEach(() => {
 
 afterEach(async () => {
   await cerrarTunel();
+  rmSync(carpetaModoPrueba, { recursive: true, force: true });
   Object.defineProperty(process, "platform", plataforma);
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
@@ -136,6 +144,22 @@ describe("tunel", () => {
     ngrok.forward.mockResolvedValue(escucha("https://aleatorio.ngrok-free.app"));
     await abrirTunel();
     expect(ngrok.forward).toHaveBeenLastCalledWith({ addr: "127.0.0.1:8000", authtoken: "ngrok-de-prueba-1", domain: undefined });
+  });
+
+  it("con WhatsApp por QR (WAHA) no abre el túnel aunque haya clave de ngrok", async () => {
+    vi.stubEnv("NGROK_AUTHTOKEN", "ngrok-de-prueba-1");
+    // El archivo del interruptor se lee de verdad (aquí node:fs está simulado para ngrok.yml).
+    const real = await vi.importActual<typeof import("node:fs")>("node:fs");
+    fs.readFileSync.mockImplementation(((ruta: string, ...resto: unknown[]) => {
+      if (String(ruta).startsWith(carpetaModoPrueba)) return (real.readFileSync as (...a: unknown[]) => unknown)(ruta, ...resto);
+      throw Object.assign(new Error("no existe"), { code: "ENOENT" });
+    }) as never);
+    activarModoPrueba();
+    ngrok.forward.mockResolvedValue(escucha("https://mi-crm.ngrok.app"));
+    expect(await abrirTunel()).toEqual({ abierto: false, url: null, error: null, desde: null });
+    expect(await abrirTunel({ token: "ngrok-de-prueba-2" })).toMatchObject({ abierto: false });
+    expect(ngrok.forward).not.toHaveBeenCalled();
+    expect(urlPublica()).toBeNull();
   });
 
   it("sin token explica qué falta", async () => {
