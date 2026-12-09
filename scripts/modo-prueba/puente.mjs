@@ -3,16 +3,16 @@
 //
 //   PUERTO_PUENTE                  su puerto (sale de PUERTO del CRM)
 //   URL_WEBHOOK_MODO_PRUEBA        el webhook del CRM, en 127.0.0.1
-//   ARCHIVO_MODO_PRUEBA            el archivo con el secreto de las firmas y la lista de números permitidos
-//   DIR_SESION_MODO_PRUEBA         la sesión de WhatsApp (en la carpeta de datos; se borra al desvincular)
-//   DIR_HERRAMIENTA_MODO_PRUEBA    donde el CRM instaló Baileys
+//   ARCHIVO_MODO_PRUEBA            el archivo con el secreto de las firmas, la clave de WAHA y la lista
+//                                  de números permitidos (se lee cada vez; nunca va en el entorno)
+//   URL_WAHA                       la API de WAHA, en 127.0.0.1 (el contenedor lo arranca el CRM)
 //   PID_APP                        el CRM: si se cierra, el puente se cierra con él
 //   MODO_PRUEBA_FALSO=1            el WhatsApp de mentira de las pruebas (solo con el servidor de pruebas)
 
 import { readFileSync } from "node:fs";
-import { crearConexionBaileys } from "./baileys.mjs";
 import { crearConexionFalsa } from "./falso.mjs";
 import { arrancarNucleo } from "./nucleo.mjs";
+import { crearConexionWaha } from "./waha.mjs";
 
 const VIGILAR_MS = 2_000;
 const e = process.env;
@@ -23,17 +23,21 @@ const log = (texto) => {
 
 const puerto = Number(e.PUERTO_PUENTE);
 const pidApp = Number(e.PID_APP);
-if (!Number.isInteger(puerto) || puerto <= 0 || !e.ARCHIVO_MODO_PRUEBA || !e.URL_WEBHOOK_MODO_PRUEBA || !e.DIR_SESION_MODO_PRUEBA) {
+if (!Number.isInteger(puerto) || puerto <= 0 || !e.ARCHIVO_MODO_PRUEBA || !e.URL_WEBHOOK_MODO_PRUEBA || (e.MODO_PRUEBA_FALSO !== "1" && !e.URL_WAHA)) {
   log("Falta la configuración del puente: lo arranca el CRM, no se arranca a mano.");
   process.exit(1);
 }
 
-/** El secreto y la lista, leídos cada vez: el CRM los cambia sin reiniciar el puente. */
+/** El secreto, la clave de WAHA y la lista, leídos cada vez: el CRM los cambia sin reiniciar el puente. */
 function leerConfig() {
   try {
     const datos = JSON.parse(readFileSync(e.ARCHIVO_MODO_PRUEBA, "utf8"));
     if (datos?.modo !== "prueba" || typeof datos.secreto !== "string") return null;
-    return { secreto: datos.secreto, permitidos: Array.isArray(datos.permitidos) ? datos.permitidos.filter((p) => typeof p === "string") : [] };
+    return {
+      secreto: datos.secreto,
+      claveWaha: typeof datos.claveWaha === "string" ? datos.claveWaha : "",
+      permitidos: Array.isArray(datos.permitidos) ? datos.permitidos.filter((p) => typeof p === "string") : [],
+    };
   } catch {
     return null;
   }
@@ -58,7 +62,7 @@ try {
     crearConexion: (eventos) =>
       e.MODO_PRUEBA_FALSO === "1"
         ? crearConexionFalsa(eventos)
-        : crearConexionBaileys(eventos, { carpeta: e.DIR_HERRAMIENTA_MODO_PRUEBA ?? "", sesion: e.DIR_SESION_MODO_PRUEBA, log }),
+        : crearConexionWaha(eventos, { url: e.URL_WAHA, clave: () => leerConfig()?.claveWaha ?? "", log }),
   });
 } catch (error) {
   log(error?.code === "EADDRINUSE" ? `El puerto ${puerto} está ocupado: cierra lo que lo use y vuelve a abrir el CRM.` : `No se ha podido arrancar: ${error?.message ?? error}`);

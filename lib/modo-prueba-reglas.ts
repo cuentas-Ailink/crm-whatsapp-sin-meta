@@ -10,7 +10,20 @@ export const MAXIMO_PERMITIDOS = 10;
 export interface EstadoModoPrueba {
   ok: true;
   activo: boolean;
-  instalacion: { fase: "sin-instalar" | "instalando" | "preparada" | "error"; segundos: number | null; error: string | null };
+  /**
+   * Docker y WAHA en este ordenador. «sin-docker»: Docker no está instalado; «docker-parado»: está
+   * pero cerrado; «instalando»: descargando WAHA o arrancando su contenedor (`paso` dice qué);
+   * «preparada»: Docker listo (con `waha` si WAHA ya contesta); «error»: no se ha podido (`error`).
+   */
+  instalacion: {
+    fase: "sin-docker" | "docker-parado" | "instalando" | "preparada" | "error";
+    /** Lo que está haciendo ahora, en una frase corta («Descargando WAHA…»). null si nada. */
+    paso: string | null;
+    segundos: number | null;
+    error: string | null;
+  };
+  /** WAHA cuando contesta: su versión, su motor y la dirección de su panel. null si no está en marcha. */
+  waha: { version: string; motor: string; panel: string } | null;
   puente: { fase: "parado" | "conectando" | "qr" | "conectado" | "error"; qr: string | null; numero: string | null /* enmascarado */; error: string | null };
   permitidos: string[];
   /** Si el móvil de los avisos está en la lista: solo entonces le llegan en modo prueba. null = sin móvil de avisos. */

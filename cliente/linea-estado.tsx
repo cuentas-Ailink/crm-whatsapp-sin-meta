@@ -7,14 +7,14 @@ import type { IdSeccionConfiguracion } from "@/lib/configuracion";
 import type { Bd } from "@/lib/tipos";
 import { arreglar } from "./api-sistema";
 import { confirmar } from "./confirmaciones";
-import { pasarAOficial } from "./modo-prueba";
 import { irA } from "./navegacion";
 import { usePuesta } from "./puesta-en-marcha";
 import { useConexiones, useEstado } from "./sistema";
 
 // La línea de estado del pie de la barra lateral: una línea, un botón. Lo que hay que mirar primero.
 // Las filas en «atención» (un token que caduca, «Aún no ha llegado nada de Meta…») solo salen en Conexiones.
-// En el modo prueba, además, una línea ámbar fija: «Modo prueba (no oficial) · Pasar a oficial».
+// Con WhatsApp por QR (WAHA, por dentro el «modo prueba»), además, una línea ámbar fija que lleva a
+// Ajustes → Conexiones: «WhatsApp por QR (WAHA, no oficial)».
 
 export type TonoLinea = "ok" | "atencion" | "error";
 
@@ -24,7 +24,7 @@ export type AccionLinea =
   | { tipo: "paso"; paso: PasoPuesta }
   | { tipo: "arreglar"; que: "webhook" | "suscripcion" | "tunel" }
   | { tipo: "ir"; bloque: IdSeccionConfiguracion }
-  | { tipo: "oficial" };
+  | { tipo: "waha" };
 
 export interface EstadoLinea {
   texto: string;
@@ -42,8 +42,8 @@ const TEXTO_ERROR: Record<FilaConexion["id"], string> = {
   claude: "Tu asistente no puede contestar · Arreglar",
 };
 
-/** La línea ámbar del modo prueba: siempre a la vista mientras WhatsApp va por QR. */
-export const LINEA_MODO_PRUEBA: EstadoLinea = { texto: "Modo prueba (no oficial) · Pasar a oficial", tono: "atencion", accion: { tipo: "oficial" } };
+/** La línea ámbar de WAHA: siempre a la vista mientras WhatsApp va por QR. */
+export const LINEA_MODO_PRUEBA: EstadoLinea = { texto: "WhatsApp por QR (WAHA, no oficial)", tono: "atencion", accion: { tipo: "waha" } };
 
 /** La primera situación que aplica, de arriba abajo. W22 la usa también en el menú del móvil. */
 export function calcularLinea(p: { puesta: { pendientes: PasoPuesta[]; aplazada: boolean }; conexiones: EstadoConexiones | null; bd: Bd; modoPrueba?: boolean }): EstadoLinea {
@@ -98,7 +98,7 @@ export function useTonoLinea(bd: Bd): { tono: TonoLinea | null; texto: string | 
 }
 
 const PUNTO: Record<TonoLinea, string> = { ok: "bg-ok", atencion: "bg-atencion", error: "bg-error" };
-const VERBOS = new Set(["Seguir", "Arreglar", "Ver", "Pasar a oficial"]);
+const VERBOS = new Set(["Seguir", "Arreglar", "Ver"]);
 
 export function LineaEstado(p: { bd: Bd }): JSX.Element | null {
   const estado = useEstado();
@@ -121,7 +121,7 @@ export function LineaEstado(p: { bd: Bd }): JSX.Element | null {
     if (a.tipo === "puesta") puesta.abrir();
     else if (a.tipo === "paso") puesta.abrir(a.paso);
     else if (a.tipo === "ir") irA("configuracion", { bloque: a.bloque });
-    else if (a.tipo === "oficial") pasarAOficial(() => puesta.abrir("whatsapp"));
+    else if (a.tipo === "waha") irA("configuracion", { bloque: "whatsapp" });
     else {
       setArreglando(true);
       const r = await arreglar(a.que);
@@ -131,8 +131,8 @@ export function LineaEstado(p: { bd: Bd }): JSX.Element | null {
     }
   };
 
-  // En el modo prueba la línea ámbar está siempre; si hay algo más urgente, va debajo.
-  const lineas = prueba && linea.accion.tipo !== "oficial" ? [LINEA_MODO_PRUEBA, linea] : [linea];
+  // Con WAHA la línea ámbar está siempre; si hay algo más urgente, va debajo.
+  const lineas = prueba && linea.accion.tipo !== "waha" ? [LINEA_MODO_PRUEBA, linea] : [linea];
   return (
     <>
       {lineas.map((l) => (
@@ -149,7 +149,7 @@ function BotonLinea(p: { linea: EstadoLinea; hacer: () => void; deshabilitado: b
   const ultima = partes.at(-1) ?? "";
   const verbo = partes.length > 1 && VERBOS.has(ultima) ? ultima : null;
   const resto = verbo ? partes.slice(0, -1).join(" · ") : linea.texto;
-  const prueba = linea.accion.tipo === "oficial";
+  const prueba = linea.accion.tipo === "waha";
 
   return (
     <button

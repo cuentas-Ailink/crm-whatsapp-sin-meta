@@ -4,7 +4,6 @@ import { LoaderCircle, Phone } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState, type JSX } from "react";
 import { createPortal } from "react-dom";
 import type { EstadoPlantilla, PlantillaAprobada } from "@/lib/api-tipos";
-import { NO_DISPONIBLE_EN_PRUEBA } from "@/lib/modo-prueba-reglas";
 import { PLANTILLA_RETOMAR, variablesDe } from "@/lib/plantillas";
 import { etiquetaVariable, nombreCategoria, textoRenderizado, variablesDePlantilla } from "@/lib/retomar";
 import type { Lead } from "@/lib/tipos";
@@ -40,7 +39,7 @@ export function CajaRetomar({ lead, refrescar }: { lead: Lead; refrescar: () => 
   const escribio = lead.mensajes.some((m) => m.de === "cliente");
   const hayMensajes = lead.mensajes.length > 0;
   const enviado = aprobadoSinRespuesta(lead);
-  // Los mensajes aprobados son de Meta: en el modo prueba no se puede retomar.
+  // Los mensajes aprobados son de Meta: con WhatsApp por QR (modo prueba) no se puede retomar.
   const prueba = useEstado()?.modoWhatsApp === "prueba";
 
   const texto = escribio
@@ -60,7 +59,7 @@ export function CajaRetomar({ lead, refrescar }: { lead: Lead; refrescar: () => 
           </button>
         )}
         {hayMensajes && prueba && (
-          <span className="inline-flex h-9 items-center text-[13px] text-secundario max-sm:h-11">{`Retomar la conversación: ${NO_DISPONIBLE_EN_PRUEBA.toLowerCase()}`}</span>
+          <span className="inline-flex h-9 items-center text-[13px] text-secundario max-sm:h-11">Retomar la conversación: no disponible con WhatsApp por QR</span>
         )}
         <a href={`tel:+${lead.telefono}`} className={`${BOTON_CAJA} border border-linea bg-white tabular-nums hover:bg-lienzo`}>
           <Phone aria-hidden className="size-3.5" strokeWidth={1.75} />

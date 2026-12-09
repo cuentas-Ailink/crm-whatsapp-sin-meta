@@ -1,7 +1,7 @@
-// El WhatsApp de mentira de las pruebas: nunca habla con WhatsApp. Saca un QR inventado que cambia
-// cada pocos segundos, «se vincula» cuando las pruebas lo piden y deja escribir mensajes como si
-// llegaran de un móvil, con la misma forma que los de Baileys. Solo lo arranca el servidor de
-// pruebas (BD_LOCAL y MODO_PRUEBA_FALSO=1): el CRM de verdad nunca.
+// El WhatsApp de mentira de las pruebas: nunca habla con WhatsApp ni necesita Docker. Saca un QR
+// inventado que cambia cada pocos segundos, «se vincula» cuando las pruebas lo piden y deja escribir
+// mensajes como si llegaran de un móvil, con la misma forma que los eventos «message» de WAHA. Solo
+// lo arranca el servidor de pruebas (BD_LOCAL y MODO_PRUEBA_FALSO=1): el CRM de verdad nunca.
 
 import { telefonoDeJid } from "./traducir.mjs";
 
@@ -55,15 +55,23 @@ export async function crearConexionFalsa(eventos) {
       },
       async entrante({ de, texto, nombre, audio }) {
         const id = `ENTRA${++contador}`;
+        const chat = `${String(de).replace(/\D/g, "")}@c.us`;
         const m = {
-          key: { remoteJid: `${String(de).replace(/\D/g, "")}@s.whatsapp.net`, fromMe: false, id },
-          messageTimestamp: Math.floor(Date.now() / 1000),
-          pushName: nombre ?? "Cliente",
-          message: audio ? { audioMessage: { mimetype: MIME_AUDIO, ptt: true } } : { conversation: String(texto ?? "") },
+          id: `false_${chat}_${id}`,
+          timestamp: Math.floor(Date.now() / 1000),
+          from: chat,
+          fromMe: false,
+          body: audio ? "" : String(texto ?? ""),
+          hasMedia: !!audio,
+          media: audio ? { url: null, mimetype: MIME_AUDIO, filename: null } : null,
+          _data: {
+            Info: { Chat: chat, Sender: chat, IsFromMe: false, ID: id, PushName: nombre ?? "Cliente" },
+            Message: audio ? { audioMessage: { mimetype: MIME_AUDIO, PTT: true } } : { conversation: String(texto ?? "") },
+          },
         };
         // El audio tiene que estar antes de avisar al CRM: empieza a descargarlo al momento.
         if (audio) audios.set(id, Buffer.from(String(texto ?? "audio de prueba")));
-        const pasa = await eventos.alMensaje(m, telefonoDeJid(m.key.remoteJid), m.pushName);
+        const pasa = await eventos.alMensaje(m, telefonoDeJid(m.from), nombre ?? "Cliente");
         if (!pasa) audios.delete(id);
         enviados.push({ tipo: "entrante", id, de: String(de), pasa, en: Date.now() });
       },

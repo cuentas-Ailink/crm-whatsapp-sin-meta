@@ -1,5 +1,5 @@
-// El modo prueba traduce entre un WhatsApp vinculado con un QR (Baileys) y la forma de la API de
-// Meta que ya entiende el CRM. Todo lo de aquí es puro: sin red, sin disco y sin Baileys, para que
+// El modo prueba traduce entre WhatsApp vinculado con un QR (lo que cuenta WAHA) y la forma de la API
+// de Meta que ya entiende el CRM. Todo lo de aquí es puro: sin red, sin disco y sin WAHA, para que
 // las pruebas lo cubran entero (lib/modo-prueba.test.ts).
 
 import { createHmac, timingSafeEqual } from "node:crypto";
@@ -26,26 +26,45 @@ export function jidIgnorado(jid) {
   return typeof jid !== "string" || !jid || /@(g\.us|broadcast|newsletter)$/.test(jid);
 }
 
-/** El teléfono de un jid: «34600111222:5@s.whatsapp.net» → «34600111222». Un @lid no es un teléfono: null. */
+/**
+ * El teléfono de un id de WhatsApp: «34600111222@c.us» (WAHA), «34600111222:5@s.whatsapp.net»
+ * (dentro de los mensajes) → «34600111222». Un @lid no es un teléfono: null.
+ */
 export function telefonoDeJid(jid) {
   if (typeof jid !== "string") return null;
   const m = jid.match(/^(\d{6,15})(?::\d+)?@(s\.whatsapp\.net|c\.us)$/);
   return m ? m[1] : null;
 }
 
-/** El jid al que se escribe un teléfono. */
+/** Si un id es un @lid: el número anónimo que WhatsApp da a algunos contactos en vez del teléfono. */
+export function esLid(jid) {
+  return typeof jid === "string" && /^\d+(?::\d+)?@lid$/.test(jid);
+}
+
+/** El chat al que se escribe un teléfono, con el formato de WAHA. */
 export function jidDe(telefono) {
-  return `${unificar(telefono)}@s.whatsapp.net`;
+  return `${unificar(telefono)}@c.us`;
 }
 
 const PREFIJO_WAMID = "wamid.prueba.";
 
-/** El id de Meta («wamid…») de un mensaje de WhatsApp Web, y al revés. */
+/** El id de Meta («wamid…») de un mensaje de WhatsApp, y al revés. */
 export function wamidDe(id) {
   return `${PREFIJO_WAMID}${id}`;
 }
 export function idDeWamid(wamid) {
   return typeof wamid === "string" && wamid.startsWith(PREFIJO_WAMID) ? wamid.slice(PREFIJO_WAMID.length) : null;
+}
+
+/**
+ * El id corto de un mensaje de WAHA: «false_34600111222@c.us_3EB0A1» → «3EB0A1». Es el que viaja
+ * dentro del wamid y en la ruta de las notas de voz, así que solo lleva letras y cifras. null si no hay.
+ */
+export function idCorto(idWaha) {
+  if (typeof idWaha !== "string" || !idWaha) return null;
+  const partes = idWaha.split("_");
+  const id = (partes.length >= 3 ? partes[2] : partes[partes.length - 1]).replace(/[^A-Za-z0-9]/g, "");
+  return id ? id.slice(0, 128) : null;
 }
 
 /** Los envoltorios que WhatsApp pone a algunos mensajes (temporales, de una sola vez, documentos con texto). */
@@ -62,13 +81,14 @@ export function contenidoDe(mensaje) {
   return m;
 }
 
-/** Cada tipo de WhatsApp Web con su tipo de Meta; null = no es un mensaje del cliente (se ignora). */
+/** Cada tipo de WhatsApp con su tipo de Meta; null = no es un mensaje del cliente (se ignora). */
 const TIPOS = {
   conversation: "text",
   extendedTextMessage: "text",
   audioMessage: "audio",
   imageMessage: "image",
   videoMessage: "video",
+  ptvMessage: "video",
   documentMessage: "document",
   stickerMessage: "sticker",
   locationMessage: "location",
@@ -79,35 +99,87 @@ const TIPOS = {
   protocolMessage: null,
   pollUpdateMessage: null,
   editedMessage: null,
+  senderKeyDistributionMessage: null,
+  messageContextInfo: null,
 };
 
-/** Los segundos de un mensaje: Baileys a veces los da como número y a veces como un Long de protobuf. */
+/**
+ * El mensaje de WhatsApp que lleva dentro el de WAHA, si lo lleva: GOWS lo da en `_data.Message` y
+ * NOWEB en `_data.message`, con los mismos nombres de campo. WEBJS no: ahí se usan los campos de WAHA.
+ */
+function protoDe(m) {
+  const datos = m?._data;
+  if (!datos || typeof datos !== "object") return null;
+  const proto = datos.Message ?? datos.message;
+  return proto && typeof proto === "object" && !Array.isArray(proto) ? contenidoDe(proto) : null;
+}
+
+/** Un campo de un objeto de WhatsApp sin mirar mayúsculas (GOWS escribe «PTT»; los demás, «ptt»). */
+function campo(objeto, nombre) {
+  if (!objeto || typeof objeto !== "object") return undefined;
+  if (nombre in objeto) return objeto[nombre];
+  const clave = Object.keys(objeto).find((k) => k.toLowerCase() === nombre.toLowerCase());
+  return clave ? objeto[clave] : undefined;
+}
+
+/** El tipo de Meta de un mensaje sin proto (WEBJS): por lo que WAHA ya ha sacado. */
+function tipoPorWaha(m) {
+  const mime = typeof m.media?.mimetype === "string" ? m.media.mimetype : "";
+  if (m.hasMedia) {
+    if (mime.startsWith("audio/")) return "audio";
+    if (mime === "image/webp") return "sticker";
+    if (mime.startsWith("image/")) return "image";
+    if (mime.startsWith("video/")) return "video";
+    return "document";
+  }
+  if (m.location) return "location";
+  if (Array.isArray(m.vCards) && m.vCards.length > 0) return "contacts";
+  if (typeof m.body === "string" && m.body.trim()) return "text";
+  return "unsupported";
+}
+
+/** Los segundos de un mensaje de WAHA (vienen en segundos; si llegaran en milisegundos, se pasan). */
 function segundosDe(ts) {
-  if (ts && typeof ts === "object" && typeof ts.toNumber === "function") return ts.toNumber();
   const n = Number(ts);
-  return Number.isFinite(n) && n > 0 ? Math.floor(n) : Math.floor(Date.now() / 1000);
+  if (!Number.isFinite(n) || n <= 0) return Math.floor(Date.now() / 1000);
+  return Math.floor(n > 1e12 ? n / 1000 : n);
+}
+
+/** El nombre con el que se presenta quien escribe, según el motor de WAHA. */
+export function nombreDe(m) {
+  const d = m?._data ?? {};
+  const nombre = d.Info?.PushName ?? d.pushName ?? d.notifyName ?? d._data?.notifyName;
+  return typeof nombre === "string" && nombre.trim() ? nombre.trim() : "Cliente";
 }
 
 /**
- * Un mensaje de WhatsApp Web (Baileys) con la forma de un mensaje de Meta (value.messages[]).
- * `telefono` ya viene resuelto: los @lid los resuelve el puente con la sesión. null = no se pasa.
+ * Un mensaje de WAHA (el `payload` del evento «message») con la forma de un mensaje de Meta
+ * (value.messages[]). `telefono` ya viene resuelto: los @lid los resuelve el puente. null = no se pasa.
  */
 export function mensajeMeta(m, telefono) {
-  const contenido = contenidoDe(m?.message);
-  const id = m?.key?.id;
-  if (!contenido || typeof id !== "string" || !id || !telefono) return null;
-  const clave = Object.keys(contenido).find((k) => k in TIPOS);
-  const tipo = clave ? TIPOS[clave] : "unsupported";
+  const id = idCorto(m?.id);
+  if (!m || !id || !telefono) return null;
+  const proto = protoDe(m);
+  let tipo;
+  const claves = proto ? Object.keys(proto).filter((k) => proto[k] !== null && proto[k] !== undefined) : [];
+  const util = claves.find((k) => TIPOS[k]);
+  if (util) tipo = TIPOS[util];
+  // Solo claves de control (reacciones, ediciones, avisos de protocolo): no es un mensaje del cliente.
+  else if (claves.some((k) => k in TIPOS)) tipo = null;
+  else tipo = claves.length > 0 ? "unsupported" : tipoPorWaha(m);
   if (tipo === null) return null;
-  const base = { from: unificar(telefono), id: wamidDe(id), timestamp: String(segundosDe(m.messageTimestamp)) };
+  const base = { from: unificar(telefono), id: wamidDe(id), timestamp: String(segundosDe(m.timestamp)) };
   if (tipo === "text") {
-    const texto = contenido.conversation ?? contenido.extendedTextMessage?.text ?? "";
+    const texto = proto ? (proto.conversation ?? proto.extendedTextMessage?.text ?? m.body ?? "") : (m.body ?? "");
     if (typeof texto !== "string" || !texto.trim()) return null;
     return { ...base, type: "text", text: { body: texto } };
   }
   if (tipo === "audio") {
-    const audio = contenido.audioMessage ?? {};
-    return { ...base, type: "audio", audio: { id, mime_type: typeof audio.mimetype === "string" ? audio.mimetype : "audio/ogg", voice: !!audio.ptt } };
+    const audio = proto?.audioMessage ?? {};
+    const mimeProto = campo(audio, "mimetype");
+    const mime = typeof mimeProto === "string" && mimeProto ? mimeProto : typeof m.media?.mimetype === "string" && m.media.mimetype ? m.media.mimetype : "audio/ogg";
+    const ptt = campo(audio, "ptt");
+    return { ...base, type: "audio", audio: { id, mime_type: mime, voice: ptt === undefined ? /opus/.test(mime) : !!ptt } };
   }
   if (tipo === "location") return { ...base, type: "location", location: {} };
   if (tipo === "unsupported") return { ...base, type: "unsupported" };

@@ -4,13 +4,14 @@ import { telefonoComercial } from "@/lib/configuracion";
 import { configuracionParaPintar } from "@/lib/configuracion-servidor";
 import { log, logError } from "@/lib/log";
 import { activarModoPrueba, borrarModoPrueba, guardarPermitidos, leerModoPrueba } from "@/lib/modo-prueba";
-import { consultarPuente, desvincularPuente, estadoInstalacion, prepararModoPrueba } from "@/lib/modo-prueba-puente";
+import { consultarInstalacion, consultarPuente, desvincularPuente, prepararModoPrueba, quitarWaha } from "@/lib/modo-prueba-puente";
 import { enmascararVinculado, estaPermitido, revisarPermitidos, type EstadoModoPrueba } from "@/lib/modo-prueba-reglas";
 import { modoServidor } from "@/lib/tunel";
 
-// El «modo prueba» (WhatsApp vinculado con un QR, no la vía oficial): elegirlo, prepararlo, la lista
-// de números permitidos, desvincular y volver a la vía oficial. Solo en local: en modo servidor no
-// existe, y aquí solo contesta a quien llama a este ordenador por su nombre (además de proxy.ts).
+// El «modo prueba» (WhatsApp vinculado con un QR por WAHA, no la vía oficial): elegirlo, arrancar
+// WAHA («preparar»), la lista de números permitidos, desvincular el móvil y volver a la vía oficial
+// (que para y quita el contenedor de WAHA). Solo en local: en modo servidor no existe, y aquí solo
+// contesta a quien llama a este ordenador por su nombre (además de proxy.ts).
 
 export const dynamic = "force-dynamic";
 
@@ -33,17 +34,21 @@ function negar(request: Request): Response | null {
   return null;
 }
 
-/** Lo que se cuenta al navegador: el móvil vinculado, tapado; nunca el secreto. */
+/** Lo que se cuenta al navegador: el móvil vinculado, tapado; nunca el secreto ni la clave de WAHA. */
 async function estado(): Promise<EstadoModoPrueba> {
   const config = leerModoPrueba();
   const pintar = await configuracionParaPintar();
   const prefijo = pintar.regional.prefijo;
-  const puente = config ? await consultarPuente() : { fase: "parado" as const, qr: null, numero: null, error: null };
+  const [puente, { instalacion, waha }] = await Promise.all([
+    config ? consultarPuente() : Promise.resolve({ fase: "parado" as const, qr: null, numero: null, error: null }),
+    consultarInstalacion(),
+  ]);
   const aviso = telefonoComercial(pintar.sistema, process.env.TELEFONO_COMERCIAL, prefijo);
   return {
     ok: true,
     activo: config !== null,
-    instalacion: estadoInstalacion(),
+    instalacion,
+    waha,
     puente: { ...puente, numero: puente.numero ? enmascararVinculado(puente.numero, prefijo) : null },
     permitidos: config?.permitidos ?? [],
     avisoPermitido: aviso ? estaPermitido(aviso, config?.permitidos ?? []) : null,
@@ -80,11 +85,12 @@ export async function POST(request: Request) {
       guardarPermitidos(revisados.numeros);
     } else if (accion === "desvincular") {
       await desvincularPuente();
-      log("Modo prueba: móvil desvinculado y sesión borrada");
+      log("Modo prueba: móvil desvinculado y su sesión de WAHA borrada");
     } else {
       await desvincularPuente();
+      await quitarWaha();
       borrarModoPrueba();
-      log("Vuelta a WhatsApp oficial: el modo prueba está apagado");
+      log("Vuelta a WhatsApp oficial: WAHA parado y la conexión por QR apagada");
     }
   } catch (error) {
     logError(`en el modo prueba (${accion})`, error);

@@ -13,7 +13,7 @@
 //
 //   node scripts/probar-circuito.mjs --nuevo
 //
-// El modo prueba (WhatsApp por QR) con un WhatsApp de mentira, sin WhatsApp de verdad ni Baileys:
+// El modo prueba (WhatsApp por QR con WAHA) con un WAHA de mentira, sin Docker ni WhatsApp de verdad:
 //
 //   node scripts/simulador.mjs
 //   MODO_PRUEBA_FALSO=1 node scripts/servidor-pruebas.mjs nuevo
@@ -1965,6 +1965,8 @@ async function modoPrueba(estado) {
     comprobar("y el nombre del negocio", negocio.status === 200, negocio.texto);
 
     seccion("Modo prueba · escanea el QR");
+    const antesDeArrancar = (await modo()).json;
+    comprobar("sin arrancar WAHA: listo para arrancarlo, sin datos de WAHA", antesDeArrancar?.instalacion?.fase === "preparada" && antesDeArrancar?.waha === null, JSON.stringify(antesDeArrancar?.instalacion));
     const preparado = await modo({ accion: "preparar" });
     comprobar("preparar contesta al momento", preparado.json?.ok === true, preparado.texto);
     const conQr = await hasta(async () => {
@@ -1972,6 +1974,8 @@ async function modoPrueba(estado) {
       return e?.instalacion?.fase === "preparada" && e?.puente?.fase === "qr" ? e : null;
     }, 20_000);
     comprobar("tras prepararlo (solo la primera vez) sale un QR", typeof conQr?.puente?.qr === "string" && conQr.puente.qr.startsWith("modo-prueba-falso,"), JSON.stringify(conQr));
+    comprobar("y cuenta qué WAHA contesta, con su panel", conQr?.waha?.motor === "FALSO" && /^http:\/\/localhost:\d+\/dashboard$/.test(conQr?.waha?.panel ?? ""), JSON.stringify(conQr?.waha));
+    comprobar("la clave de WAHA se queda en su archivo", !JSON.stringify(conQr).includes(JSON.parse(readFileSync(path.join(carpeta, "estado.json"), "utf8")).claveWaha));
     const sinSecreto = await fetch(`${PUENTE}/estado`);
     comprobar("el puente no contesta sin su secreto", sinSecreto.status === 401, String(sinSecreto.status));
     const vincular = await puente("/falso/vincular", { numero: "34600000001" });
@@ -2066,7 +2070,7 @@ async function modoPrueba(estado) {
 
     seccion("Modo prueba · desvincular y volver a la vía oficial");
     const desvinculado = await modo({ accion: "desvincular" });
-    comprobar("desvincular para el puente y borra la sesión", desvinculado.json?.puente?.fase === "parado" && !existsSync(path.join(carpeta, "sesion")), desvinculado.texto);
+    comprobar("desvincular cierra la sesión y para el puente", desvinculado.json?.puente?.fase === "parado", desvinculado.texto);
     const puenteParado = await fetch(`${PUENTE}/estado`).then(() => false, () => true);
     comprobar("el puente ya no escucha", puenteParado);
     const fila2 = (await getJson("/api/sistema?forzar=1"))?.filas?.find((f) => f.id === "whatsapp");

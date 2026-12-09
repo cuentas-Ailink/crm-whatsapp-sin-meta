@@ -4,18 +4,21 @@ Esta guía pone el CRM en un servidor tuyo, con una dirección como `https://crm
 
 El instalador del servidor se ha probado con `--simular`, que enseña cada paso sin ejecutarlo. La prueba en un servidor de verdad con Ubuntu 24.04 la hace el dueño del proyecto antes de publicarlo.
 
+> **Hoy, en el servidor, WhatsApp va por la vía oficial de Meta.** La conexión por QR con WAHA, la vía principal en tu ordenador, todavía no funciona en el modo servidor: llegará más adelante (mira [WAHA en el servidor: próximamente](#11-waha-en-el-servidor-próximamente)). Si quieres el servidor ya, necesitas la app de Meta: los pasos están en [INSTALAR.md](INSTALAR.md#la-vía-oficial-de-meta-opcional).
+
 ## 1. Qué es el modo servidor
 
 - Tu CRM vive en `https://crm.tunegocio.com`, con HTTPS.
 - La portada es pública: cualquiera puede verla y escribirte con su botón de WhatsApp (o, si eliges el formulario en Ajustes → Tu web, dejar sus datos).
 - El panel pide contraseña. Solo entra quien la sepa.
-- Los mensajes de WhatsApp llegan directos al servidor: no hace falta ngrok ni dejar tu ordenador encendido.
+- Los mensajes de WhatsApp llegan de Meta directos al servidor: no hace falta ngrok ni dejar tu ordenador encendido.
 
 ## 2. Lo que necesitas
 
 1. **Un servidor pequeño (VPS)** con Ubuntu 24.04 y al menos 2 GB de memoria.
 2. **Un dominio** tuyo, por ejemplo `tunegocio.com`. Usarás una parte, como `crm.tunegocio.com`.
 3. **Entrar al servidor por SSH** desde la Terminal de tu Mac: `ssh root@IP` (tu proveedor te da la IP y la contraseña o la llave).
+4. **Tu app de Meta con WhatsApp** (la vía oficial): los pasos están en [INSTALAR.md](INSTALAR.md#la-vía-oficial-de-meta-opcional). En el servidor todavía no se puede conectar por QR con WAHA.
 
 **Un ejemplo real:** en Hetzner, el plan **CX23** (2 procesadores, 4 GB de memoria, 40 GB de disco, en Alemania o Finlandia) cuesta unos **6 € al mes** (5,99 € sin IVA; consultado el 13-nov-2026, ese día salía como no disponible). Al crearlo, elige la imagen **Ubuntu 24.04**. Mira el precio actual en la [página del proveedor](https://www.hetzner.com/cloud/cost-optimized/). Si ese plan no está disponible, vale cualquier otro con Ubuntu 24.04 y 2 GB o más.
 
@@ -37,13 +40,13 @@ El instalador del servidor se ha probado con `--simular`, que enseña cada paso 
 2. Pega esto, con tu dominio:
 
    ```bash
-   curl -fsSL https://raw.githubusercontent.com/cuentas-Ailink/crm-whatsapp-ia/main/instalar.sh | bash -s -- --servidor crm.tunegocio.com
+   curl -fsSL https://raw.githubusercontent.com/cuentas-Ailink/crm-whatsapp-sin-meta/main/instalar.sh | bash -s -- --servidor crm.tunegocio.com
    ```
 
    Si entras con un usuario que no es `root`, pon `sudo` delante de `bash`:
 
    ```bash
-   curl -fsSL https://raw.githubusercontent.com/cuentas-Ailink/crm-whatsapp-ia/main/instalar.sh | sudo bash -s -- --servidor crm.tunegocio.com
+   curl -fsSL https://raw.githubusercontent.com/cuentas-Ailink/crm-whatsapp-sin-meta/main/instalar.sh | sudo bash -s -- --servidor crm.tunegocio.com
    ```
 
 Lo que hace:
@@ -69,7 +72,7 @@ Apunta ese código: lo necesitas en el paso siguiente.
 
 1. Abre `https://crm.tunegocio.com/entrar`.
 2. Escribe el **código de alta** y elige tu **contraseña** (al menos 10 caracteres). El código sirve una sola vez.
-3. Ya dentro, la **Puesta en marcha** te guía: tu negocio, Claude y WhatsApp. No te pedirá ngrok: el paso de WhatsApp le dice a Meta que los mensajes van a `https://crm.tunegocio.com/webhook`, él solo.
+3. Ya dentro, la **Puesta en marcha** te guía: tu negocio, Claude y WhatsApp por la vía oficial de Meta (en el servidor no sale la opción del QR). No te pedirá ngrok: el paso de WhatsApp le dice a Meta que los mensajes van a `https://crm.tunegocio.com/webhook`, él solo.
 
 ¿Has perdido el código de alta? Míralo en el registro del CRM:
 
@@ -133,9 +136,20 @@ El último te enseña el código nuevo. Después, vuelve al paso 5.
 - **WhatsApp:** Meta cobra cada mensaje que se entrega, según su categoría y el país del móvil que lo recibe. Sus precios: [página de Meta](https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing).
 - **Claude:** se paga por uso. «Probar tu asistente» te enseña lo que cuesta cada prueba.
 
-## 11. Lo que no hace
+## 11. WAHA en el servidor: próximamente
+
+Todavía no está hecho, y por eso aquí no hay pasos. Cuando llegue, funcionará así, y estas reglas no cambian:
+
+- **WAHA en el mismo servidor**, en Docker, junto al CRM.
+- **WAHA solo en la red interna:** el CRM le habla dentro del servidor. WAHA nunca se expone a internet: ni su puerto, ni su panel, ni su dirección. El cortafuegos sigue dejando abiertos solo SSH, 80 y 443.
+- **Los mismos riesgos que en tu ordenador:** no es la vía oficial y WhatsApp puede bloquear el número. Número dedicado o de pruebas, lista de números permitidos y nada de envíos masivos.
+
+Mientras tanto, si quieres WAHA, usa el CRM en tu ordenador ([INSTALAR.md](INSTALAR.md)); si quieres el servidor, usa la vía oficial de Meta.
+
+## 12. Lo que no hace
 
 - Hay **una contraseña** para el panel. No hay usuarios ni permisos distintos.
 - Está pensado para **Ubuntu 24.04**. En otros sistemas avisa y puede fallar algún paso.
+- **WAHA todavía no:** en el servidor, WhatsApp va solo por la vía oficial de Meta.
 
 El instalador del servidor se ha probado con `--simular`; la prueba en un servidor de verdad la hace el dueño.

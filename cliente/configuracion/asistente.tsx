@@ -233,7 +233,7 @@ function Trato({ datos, recargar }: PropsBloque): JSX.Element {
 
 // ─── El móvil de los avisos ───────────────────────────────────────────────────────────────────────
 
-/** En el modo prueba el aviso es un mensaje normal desde el móvil vinculado, y solo a un número de la lista. */
+/** Con WhatsApp por QR (modo prueba) el aviso es un mensaje normal desde el móvil vinculado, y solo a un número de la lista. */
 function AvisoEnModoPrueba(p: { guardado: string | null }): JSX.Element | null {
   const { estado, releer } = useModoPrueba(false);
   useEffect(() => {
@@ -241,10 +241,10 @@ function AvisoEnModoPrueba(p: { guardado: string | null }): JSX.Element | null {
   }, [p.guardado, releer]);
   if (!estado) return null;
   if (estado.avisoPermitido === false) {
-    return <LineaAtencion className="mt-3">Modo prueba: este móvil no está en la lista de números permitidos, así que no le llegan los avisos. Añádelo en Ajustes → Conexiones.</LineaAtencion>;
+    return <LineaAtencion className="mt-3">Con WhatsApp por QR, los avisos solo llegan a un número de la lista de números permitidos, y este no está. Añádelo en Ajustes → Conexiones.</LineaAtencion>;
   }
   if (estado.avisoPermitido === true) {
-    return <LineaAtencion className="mt-3">Modo prueba: el aviso te llega como un mensaje normal desde el móvil de pruebas</LineaAtencion>;
+    return <LineaAtencion className="mt-3">Con WhatsApp por QR, el aviso te llega como un mensaje normal desde el WhatsApp del negocio</LineaAtencion>;
   }
   return null;
 }

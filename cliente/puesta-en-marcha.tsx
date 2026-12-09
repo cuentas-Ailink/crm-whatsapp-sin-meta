@@ -1,6 +1,6 @@
 "use client";
 
-import { Building2, Check, CheckCircle2, Copy, ExternalLink, Hammer, Sparkles, Stethoscope, X, type LucideIcon } from "lucide-react";
+import { ArrowRight, Building2, Check, CheckCircle2, Copy, ExternalLink, Hammer, QrCode, Sparkles, Stethoscope, X, type LucideIcon } from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -28,7 +28,7 @@ import { confirmar } from "./confirmaciones";
 import { avisarCambioDeConfiguracion, useBd } from "./datos";
 import { Cronometro, useLlegadas } from "./llegada";
 import { claseTarjetaNegocio, ContenidoTarjetaNegocio } from "./tarjeta-negocio";
-import { accionModoPrueba, pasarAOficial, TEXTO_AVISO_PRUEBA, useModoPrueba, VincularMovil } from "./modo-prueba";
+import { accionModoPrueba, AvisoWaha, ConectarPorQr, pasarAOficial, TEXTO_ACEPTO_WAHA, useModoPrueba } from "./modo-prueba";
 import { irA } from "./navegacion";
 import { useNegocio } from "./negocio";
 import { useConexiones, useEstado } from "./sistema";
@@ -36,8 +36,9 @@ import { useConexiones, useEstado } from "./sistema";
 // La «Puesta en marcha»: a pantalla completa sobre el panel mientras la instalación no ha recibido
 // nunca un WhatsApp de verdad. Lo que falta sale de la realidad (/api/estado → puesta), así que una
 // instalación que ya funciona no la ve nunca. Bienvenida, cuatro pasos y una pantalla final.
-// En local, la bienvenida ofrece también el «modo prueba» (WhatsApp por QR, no oficial): su aviso va
-// antes del paso 1 y su paso 3 es el QR en vez de Meta.
+// En local, la vía principal es WhatsApp por QR con WAHA (por dentro, el «modo prueba»): la bienvenida
+// la ofrece en grande, su aviso va antes del paso 1 y su paso 3 son los cinco pasos de WAHA en vez de
+// Meta. La vía oficial de Meta queda como opción secundaria.
 
 // ─── Lo que se recuerda en esta pestaña ──────────────────────────────────────────────────────────
 
@@ -152,6 +153,16 @@ function cerrar(): void {
   cambiar({ abierta: false, pantalla: null });
 }
 
+/** Desde Ajustes: el aviso de WAHA y luego sus pasos (o el que falte antes). */
+export function abrirConexionQr(): void {
+  cambiar({ abierta: true, pantalla: "aviso-prueba" });
+}
+
+/** Desde Ajustes, con WAHA ya elegido: directamente a sus cinco pasos. */
+export function abrirPasosQr(): void {
+  cambiar({ abierta: true, pantalla: "whatsapp" });
+}
+
 // ─── Peticiones que no tienen envoltorio en W0/W6 ────────────────────────────────────────────────
 
 const SIN_CONEXION = "Sin conexión con el servidor. Vuelve a intentarlo en un momento.";
@@ -188,8 +199,8 @@ const PASOS: Record<PasoPuesta, { numero: number; titulo: string }> = {
   whatsapp: { numero: 3, titulo: "Conecta tu WhatsApp" },
   primer: { numero: 4, titulo: "Tu primer WhatsApp" },
 };
-/** En el modo prueba, el paso 3 es el QR. */
-const TITULO_QR = "Escanea el QR";
+/** Con WAHA, el paso 3 es la conexión por QR. */
+const TITULO_QR = "Conecta tu WhatsApp con un QR";
 
 const enPrueba = (estado: EstadoApp | null): boolean => estado?.modoWhatsApp === "prueba";
 
@@ -371,7 +382,7 @@ export function PuestaEnMarcha(): JSX.Element | null {
         )}
         {pantalla === "aviso-prueba" && (
           <AvisoPrueba
-            seguir={() => cambiar({ pantalla: pendientes[0] ?? "negocio" })}
+            seguir={() => cambiar({ pantalla: (["negocio", "claude"] as PasoPuesta[]).find((x) => !hecho(estado, t.hechos, x)) ?? "whatsapp" })}
             volver={() => cambiar({ pantalla: "bienvenida" })}
             aplazar={aplazar}
           />
@@ -392,34 +403,71 @@ export function PuestaEnMarcha(): JSX.Element | null {
 // ─── Bienvenida ──────────────────────────────────────────────────────────────────────────────────
 
 function Bienvenida(p: { empezar: () => void; probar: (() => void) | null; prueba: boolean; aplazar: () => void }): JSX.Element {
+  // Ya conectado por QR, o en un servidor (WAHA solo funciona en este ordenador): un solo botón.
+  if (p.prueba || !p.probar) {
+    return (
+      <div className="flex flex-col items-start">
+        <Titulo>Vamos a dejar tu CRM listo</Titulo>
+        <p className="mt-4 max-w-[480px] text-[16px] leading-6 text-secundario text-pretty">
+          {p.prueba
+            ? "4 pasos: tu negocio, tu asistente, tu WhatsApp con un QR (WAHA) y tu primer mensaje."
+            : "4 pasos, por la vía oficial de Meta. Lo que más tarda es Meta: si te atascas, lo dejas y sigues luego."}
+        </p>
+        <div className="mt-8">
+          <button type="button" onClick={p.empezar} className={`${ESTILOS_TOQUE.boton} h-11 px-6 text-[15px]`}>
+            Empezar
+          </button>
+        </div>
+        <LuegoBoton aplazar={p.aplazar} />
+      </div>
+    );
+  }
+  const probar = p.probar;
   return (
     <div className="flex flex-col items-start">
       <Titulo>Vamos a dejar tu CRM listo</Titulo>
-      <p className="mt-4 max-w-[480px] text-[16px] leading-6 text-secundario text-pretty">
-        {p.prueba
-          ? "4 pasos, en modo prueba: tu WhatsApp se conecta con un QR, no por la vía oficial."
-          : "4 pasos. Lo que más tarda es Meta: si te atascas, lo dejas y sigues luego."}
+      <p className="mt-4 max-w-[520px] text-[16px] leading-6 text-secundario text-pretty">
+        4 pasos: tu negocio, tu asistente, tu WhatsApp y tu primer mensaje. Antes, elige cómo conectar WhatsApp.
       </p>
-      <div className="mt-8 flex flex-wrap items-center gap-x-4 gap-y-2">
-        <button type="button" onClick={p.empezar} className={`${ESTILOS_TOQUE.boton} h-11 px-6 text-[15px]`}>
-          Empezar
+      <div className="mt-8 flex w-full max-w-[600px] flex-col gap-3" role="group" aria-label="Cómo conectar WhatsApp">
+        <button
+          type="button"
+          onClick={probar}
+          className="group flex w-full cursor-pointer items-start gap-4 rounded-[14px] border border-tinta/15 bg-white px-5 py-5 text-left shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-colors duration-200 ease-out hover:border-tinta/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tinta max-sm:px-4"
+        >
+          <span aria-hidden className="flex size-11 shrink-0 items-center justify-center rounded-[10px] bg-lienzo text-tinta">
+            <QrCode className="size-[22px]" strokeWidth={1.5} />
+          </span>
+          <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+            <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+              <span className="text-[17px] leading-6 font-medium text-tinta">Conectar WhatsApp con un QR (WAHA)</span>
+              <span className="rounded-full bg-ok/12 px-2 py-0.5 text-[12px] leading-4 font-medium text-ok-texto">Recomendado</span>
+            </span>
+            <span className="text-[14px] leading-[21px] text-secundario text-pretty">
+              Como WhatsApp Web: escaneas un código con el móvil del negocio. Gratis y en este ordenador, con Docker Desktop.
+            </span>
+            <span className="text-[13px] leading-[18px] text-secundario">No es la vía oficial: antes de activarlo te contamos qué supone.</span>
+          </span>
+          <ArrowRight aria-hidden className="mt-3 size-5 shrink-0 text-secundario transition-transform duration-200 ease-out group-hover:translate-x-0.5 group-hover:text-tinta motion-reduce:transition-none" strokeWidth={1.5} />
         </button>
-        {!p.prueba && <span className="text-[13px] leading-[18px] text-secundario">Con WhatsApp oficial, lo recomendado</span>}
+        <button
+          type="button"
+          onClick={p.empezar}
+          className="group flex w-full cursor-pointer items-center gap-4 rounded-[12px] border border-linea px-5 py-3.5 text-left transition-colors duration-200 ease-out hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tinta max-sm:px-4"
+        >
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className="text-[14px] leading-5 font-medium text-tinta">Vía oficial de Meta (opcional)</span>
+            <span className="text-[13px] leading-[18px] text-secundario text-pretty">La API de WhatsApp Business: cuenta de Meta, número propio y algunos pasos más.</span>
+          </span>
+          <ArrowRight aria-hidden className="size-4 shrink-0 text-secundario transition-colors duration-200 ease-out group-hover:text-tinta" strokeWidth={1.5} />
+        </button>
       </div>
-      {p.probar && (
-        <div className="mt-8 flex max-w-[480px] flex-col items-start gap-2 border-t border-linea pt-6">
-          <button type="button" onClick={p.probar} className={`${ESTILOS_TOQUE.botonSecundario} h-10 px-4 text-[14px]`}>
-            Modo prueba
-          </button>
-          <p className={ESTILOS.ayuda}>Sin Meta: conectas un móvil de pruebas escaneando un QR. No es la vía oficial.</p>
-        </div>
-      )}
       <LuegoBoton aplazar={p.aplazar} />
     </div>
   );
 }
 
-// ─── Aviso del modo prueba ───────────────────────────────────────────────────────────────────────
+// ─── Aviso antes de activar WAHA ─────────────────────────────────────────────────────────────────
 
 function AvisoPrueba(p: { seguir: () => void; volver: () => void; aplazar: () => void }): JSX.Element {
   const id = useId();
@@ -442,11 +490,11 @@ function AvisoPrueba(p: { seguir: () => void; volver: () => void; aplazar: () =>
 
   return (
     <div className="flex flex-col items-start">
-      <Titulo>Modo prueba</Titulo>
-      <div className="mt-6 flex max-w-[560px] items-start gap-3 rounded-[12px] border border-atencion/30 bg-atencion/10 px-4 py-3.5">
-        <span aria-hidden className="mt-[7px] size-2 shrink-0 rounded-full bg-atencion" />
-        <p className="text-[15px] leading-6 text-tinta text-pretty">{TEXTO_AVISO_PRUEBA}</p>
-      </div>
+      <Titulo>Conexión por QR · WAHA</Titulo>
+      <p className="mt-4 max-w-[560px] text-[16px] leading-6 text-secundario text-pretty">
+        Vinculas el WhatsApp del negocio escaneando un QR, como en WhatsApp Web. Lo hace WAHA, un programa libre que funciona en este ordenador con Docker Desktop.
+      </p>
+      <AvisoWaha className="mt-6 max-w-[560px]" />
       <form
         className="mt-6 flex flex-col items-start gap-5"
         onSubmit={(evento) => {
@@ -454,15 +502,15 @@ function AvisoPrueba(p: { seguir: () => void; volver: () => void; aplazar: () =>
           void seguir();
         }}
       >
-        <label htmlFor={`${id}-acepto`} className="flex w-fit cursor-pointer items-center gap-2.5 text-[15px] leading-5 text-tinta max-lg:min-h-11">
+        <label htmlFor={`${id}-acepto`} className="flex max-w-[560px] cursor-pointer items-start gap-2.5 text-[15px] leading-[22px] text-tinta max-lg:min-h-11">
           <input
             id={`${id}-acepto`}
             type="checkbox"
             checked={acepto}
             onChange={(evento) => setAcepto(evento.target.checked)}
-            className="size-4 cursor-pointer accent-[#141414]"
+            className="mt-[3px] size-4 shrink-0 cursor-pointer accent-[#141414]"
           />
-          Entiendo que es solo para probar
+          {TEXTO_ACEPTO_WAHA}
         </label>
         {error && (
           <p role="alert" className={ESTILOS.error}>
@@ -471,7 +519,7 @@ function AvisoPrueba(p: { seguir: () => void; volver: () => void; aplazar: () =>
         )}
         <div className="flex flex-wrap items-center gap-4">
           <button type="submit" disabled={!acepto || enviando} className={`${ESTILOS_TOQUE.boton} h-11 px-6 text-[15px]`}>
-            {enviando ? "Un momento…" : "Seguir"}
+            {enviando ? "Un momento…" : "Activar y seguir"}
           </button>
           <button type="button" onClick={p.volver} className={`${ESTILOS_TOQUE.botonTexto} font-normal text-secundario hover:text-tinta`}>
             Volver
@@ -1322,7 +1370,7 @@ function MarcaComprobacion(p: { estado: Linea["estado"] | "en-curso" }): JSX.Ele
   return <span aria-hidden className="mt-0.5 size-4 shrink-0 rounded-full border-2 border-linea" />;
 }
 
-// ─── Paso 3 en modo prueba · Escanea el QR ───────────────────────────────────────────────────────
+// ─── Paso 3 con WAHA · Conecta tu WhatsApp con un QR ─────────────────────────────────────────────
 
 function PasoQr(p: { estado: EstadoApp; hechos: PasoPuesta[]; aplazar: () => void }): JSX.Element {
   const { estado } = p;
@@ -1336,9 +1384,11 @@ function PasoQr(p: { estado: EstadoApp; hechos: PasoPuesta[]; aplazar: () => voi
 
   return (
     <div className="flex flex-col">
-      <Cabecera estado={estado} hechos={p.hechos} paso="whatsapp" />
-      <div className="mt-10 flex flex-col gap-6">
-        <VincularMovil prefijo={prefijo} alListo={alListo} />
+      <Cabecera estado={estado} hechos={p.hechos} paso="whatsapp">
+        <p className="max-w-[560px] text-[15px] leading-6 text-secundario text-pretty">Cinco pasos con WAHA. Cada uno se marca solo cuando está hecho.</p>
+      </Cabecera>
+      <div className="mt-8 flex flex-col gap-6">
+        <ConectarPorQr prefijo={prefijo} alListo={alListo} />
         {listo && (
           <div>
             <button type="button" onClick={() => irAlSiguiente(estado)} className={`${ESTILOS_TOQUE.boton} h-11 px-6 text-[15px]`}>
@@ -1347,13 +1397,13 @@ function PasoQr(p: { estado: EstadoApp; hechos: PasoPuesta[]; aplazar: () => voi
           </div>
         )}
         <p className="text-[13px] leading-[18px] text-secundario">
-          ¿Mejor por la vía oficial?{" "}
+          ¿Prefieres la API oficial?{" "}
           <button
             type="button"
             onClick={() => pasarAOficial(() => cambiar({ pantalla: "whatsapp" }))}
             className="cursor-pointer font-medium text-tinta underline decoration-tinta/30 underline-offset-4 hover:decoration-tinta"
           >
-            Pasar a WhatsApp oficial
+            Pasar a la vía oficial de Meta
           </button>
         </p>
       </div>
@@ -1468,7 +1518,7 @@ function PasoPrimer(p: { estado: EstadoApp; hechos: PasoPuesta[]; aplazar: () =>
   return <PasoPrimerOficial {...p} />;
 }
 
-/** El paso 4 en modo prueba: «Hola» al móvil vinculado desde un número de la lista. Sin mensajes aprobados. */
+/** El paso 4 con WAHA: «Hola» al móvil vinculado desde un número de la lista. Sin mensajes aprobados. */
 function PasoPrimerPrueba(p: { estado: EstadoApp; hechos: PasoPuesta[]; aplazar: () => void }): JSX.Element {
   const { estado } = p;
   const { estado: prueba } = useModoPrueba(false);
@@ -1506,7 +1556,7 @@ function PasoPrimerPrueba(p: { estado: EstadoApp; hechos: PasoPuesta[]; aplazar:
       <div className="mt-10 flex flex-col gap-5">
         <Tarjeta titulo="Tu «Hola»" idTitulo="titulo-hola">
           <div className="flex min-w-0 flex-col gap-1">
-            <p className="text-[32px] leading-10 font-medium tracking-[-0.01em] break-words text-tinta tabular-nums">{vinculado ?? "Móvil de pruebas"}</p>
+            <p className="text-[32px] leading-10 font-medium tracking-[-0.01em] break-words text-tinta tabular-nums">{vinculado ?? "Tu WhatsApp"}</p>
             <p className="text-[14px] leading-5 text-secundario">
               {permitidos.length > 0 ? `Escríbele «Hola» desde ${permitidos.length === 1 ? permitidos[0] : "uno de tus números permitidos"}` : "Escríbele «Hola» desde un número de la lista"}
             </p>
@@ -1519,7 +1569,7 @@ function PasoPrimerPrueba(p: { estado: EstadoApp; hechos: PasoPuesta[]; aplazar:
         {/* Con el botón de WhatsApp en la web no hace falta bienvenida: solo se avisa con el formulario. */}
         {estado.configuracion.web?.entrada === "formulario" && (
           <Tarjeta titulo="Tu mensaje de bienvenida" idTitulo="titulo-bienvenida">
-            <Estado texto="No disponible en modo prueba: los mensajes aprobados son de WhatsApp oficial" tono="gris" />
+            <Estado texto="No disponible con WhatsApp por QR: los mensajes aprobados son de la vía oficial de Meta" tono="gris" />
           </Tarjeta>
         )}
 
@@ -1773,7 +1823,7 @@ function Final(p: { bienvenida: EstadoPlantilla["estado"] | null; conFormulario:
   useEffect(() => pedirRefrescoConexiones("puesta-terminada"), []);
   const aprobada = p.bienvenida === "APROBADA";
   const texto = p.prueba
-    ? "En modo prueba, tu asistente contesta a los números de tu lista. Para clientes de verdad, pasa a WhatsApp oficial desde Ajustes → Conexiones."
+    ? "Tu asistente contesta por WhatsApp a los números de tu lista mientras pruebas. La lista y la conexión por QR están en Ajustes → Conexiones."
     : !p.conFormulario
     ? "Tu asistente ya contesta a quien te escriba por WhatsApp."
     : aprobada

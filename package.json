@@ -1,7 +1,7 @@
 {
-  "name": "crm-whatsapp-ia",
-  "version": "1.0.2",
-  "description": "Contesta a tus clientes por WhatsApp en segundos, les da cita y te avisa cuando te toca a ti.",
+  "name": "crm-whatsapp-sin-meta",
+  "version": "1.0.0",
+  "description": "CRM de WhatsApp con IA, conectado por QR con WAHA y sin Meta: contesta a tus clientes en segundos, les da cita y te avisa cuando te toca a ti.",
   "license": "MIT",
   "engines": {
     "node": ">=22.13"

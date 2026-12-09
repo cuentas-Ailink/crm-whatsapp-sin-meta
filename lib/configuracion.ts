@@ -371,6 +371,7 @@ export function opcionesSemilla(c: ConfiguracionResuelta, ocupados?: string[]): 
     vocabulario: c.vocabulario,
     campos: c.campos,
     moneda: c.regional.moneda,
+    perfil: c.perfil.id,
     ...(servicios !== undefined ? { servicios } : {}),
     ...(ocupados !== undefined ? { ocupados } : {}),
   };

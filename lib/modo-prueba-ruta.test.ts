@@ -8,7 +8,7 @@ import { POST as postWebhook } from "@/app/webhook/route";
 import { buzon } from "./buzon";
 import { configuracionParaPintar } from "./configuracion-servidor";
 import { activarModoPrueba, archivoModoPrueba, guardarPermitidos, leerModoPrueba, modoWhatsApp } from "./modo-prueba";
-import { desvincularPuente, prepararModoPrueba } from "./modo-prueba-puente";
+import { desvincularPuente, prepararModoPrueba, quitarWaha } from "./modo-prueba-puente";
 
 // Las rutas del modo prueba (solo en local, nunca en modo servidor, nunca sin la casilla) y el
 // webhook en modo prueba: solo firma el puente y quien no está en la lista no existe.
@@ -16,8 +16,12 @@ import { desvincularPuente, prepararModoPrueba } from "./modo-prueba-puente";
 vi.mock("./modo-prueba-puente", () => ({
   consultarPuente: vi.fn(async () => ({ fase: "conectado", qr: null, numero: "34600000001", error: null })),
   desvincularPuente: vi.fn(async () => {}),
-  estadoInstalacion: vi.fn(() => ({ fase: "preparada", segundos: null, error: null })),
+  consultarInstalacion: vi.fn(async () => ({
+    instalacion: { fase: "preparada", paso: null, segundos: null, error: null },
+    waha: { version: "2026.11.1", motor: "GOWS", panel: "http://localhost:3000/dashboard" },
+  })),
   prepararModoPrueba: vi.fn(),
+  quitarWaha: vi.fn(async () => {}),
 }));
 vi.mock("./buzon", () => ({ buzon: { recibir: vi.fn(async () => true) } }));
 
@@ -62,14 +66,22 @@ describe("/api/modo-prueba", () => {
     expect(modoWhatsApp()).toBe("oficial");
   });
 
-  it("con la casilla se activa, y el estado nunca lleva el secreto ni el móvil entero", async () => {
+  it("con la casilla se activa, y el estado nunca lleva el secreto, la clave de WAHA ni el móvil entero", async () => {
     const r = await POST(peticion({ accion: "activar", acepto: true }));
     expect(r.status).toBe(200);
     const texto = await r.text();
     const datos = JSON.parse(texto);
-    expect(datos).toMatchObject({ ok: true, activo: true, puente: { fase: "conectado", numero: "+34 6•• ••• ••1" }, permitidos: [] });
+    expect(datos).toMatchObject({
+      ok: true,
+      activo: true,
+      instalacion: { fase: "preparada", paso: null },
+      waha: { version: "2026.11.1", motor: "GOWS", panel: "http://localhost:3000/dashboard" },
+      puente: { fase: "conectado", numero: "+34 6•• ••• ••1" },
+      permitidos: [],
+    });
     expect(modoWhatsApp()).toBe("prueba");
     expect(texto).not.toContain(leerModoPrueba()!.secreto);
+    expect(texto).not.toContain(leerModoPrueba()!.claveWaha);
     expect(texto).not.toContain("34600000001");
   });
 
@@ -91,13 +103,15 @@ describe("/api/modo-prueba", () => {
     expect(await buena.json()).toMatchObject({ ok: true, permitidos: ["34612345678"] });
   });
 
-  it("preparar instala y arranca; pasar a oficial desvincula y borra el interruptor", async () => {
+  it("preparar arranca WAHA; pasar a oficial desvincula, quita WAHA y borra el interruptor", async () => {
     activarModoPrueba();
     expect((await POST(peticion({ accion: "preparar" }))).status).toBe(200);
     expect(prepararModoPrueba).toHaveBeenCalledTimes(1);
     const oficial = await POST(peticion({ accion: "oficial" }));
     expect(await oficial.json()).toMatchObject({ ok: true, activo: false });
     expect(desvincularPuente).toHaveBeenCalled();
+    expect(quitarWaha).toHaveBeenCalled();
+    expect(vi.mocked(desvincularPuente).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(quitarWaha).mock.invocationCallOrder[0]);
     expect(modoWhatsApp()).toBe("oficial");
   });
 

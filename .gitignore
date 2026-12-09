@@ -81,5 +81,6 @@ negocios/*.json
 skills-lock.json
 scripts/audios/
 
-# el modo prueba: Baileys se instala aquí solo si se elige (no es parte del CRM)
+# lo que descarga el instalador aparte del CRM (Node.js en el modo servidor). WAHA no va aquí: va en
+# Docker, y lo que guarda, en datos/modo-prueba/
 /.herramientas/

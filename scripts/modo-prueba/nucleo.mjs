@@ -1,7 +1,7 @@
 // El corazón del puente del modo prueba: un servidor HTTP en 127.0.0.1 que hace de «Graph» para el
 // CRM (lo poco que usa lib/whatsapp.ts) y que pasa al webhook, firmado, lo que llega por WhatsApp.
-// No sabe si detrás hay un WhatsApp de verdad (baileys.mjs) o el de mentira de las pruebas
-// (falso.mjs): los dos tienen la misma forma.
+// No sabe si detrás hay un WhatsApp de verdad (WAHA en Docker, waha.mjs) o el de mentira de las
+// pruebas (falso.mjs): los dos tienen la misma forma.
 //
 // Quien no está en la lista de números permitidos no existe: ni se lee, ni se marca como leído, ni
 // llega al CRM, ni se le escribe. El móvil vinculado puede ser una cuenta con otros chats.
@@ -149,7 +149,8 @@ export async function arrancarNucleo(o) {
         return json(status, respuesta);
       }
 
-      // Notas de voz, en los dos pasos de Meta: primero la URL del archivo y luego el archivo.
+      // Notas de voz, en los dos pasos de Meta: primero la URL del archivo y luego el archivo. Las
+      // fotos y demás no se descargan: el CRM solo las anota («(foto)»).
       const media = req.method === "GET" && ruta.match(/^\/graph\/([^/]+)$/);
       if (media) {
         const mime = conexion.mimeDe(media[1]);
@@ -177,7 +178,7 @@ export async function arrancarNucleo(o) {
         return;
       }
 
-      // Solo con el WhatsApp de mentira de las pruebas (falso.mjs): nunca existe con Baileys.
+      // Solo con el WhatsApp de mentira de las pruebas (falso.mjs): nunca existe con WAHA.
       if (conexion.control) {
         if (req.method === "POST" && ruta === "/falso/vincular") {
           const cuerpo = await leerCuerpo();

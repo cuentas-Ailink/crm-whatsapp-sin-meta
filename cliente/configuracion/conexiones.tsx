@@ -1,13 +1,12 @@
 "use client";
 
-import { ArrowRight, RotateCw } from "lucide-react";
+import { ArrowRight, QrCode, RotateCw } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState, type JSX } from "react";
 import type { EstadoConexiones, EstadoFila, EstadoPlantilla, FilaConexion, IdPlantillaApp } from "@/lib/api-tipos";
-import { NO_DISPONIBLE_EN_PRUEBA } from "@/lib/modo-prueba-reglas";
 import { arreglar, crearPlantillas, enviarWhatsAppPrueba, leerPlantillas } from "../api-sistema";
-import { desvincular, ListaPermitidos, pasarAOficial, useModoPrueba } from "../modo-prueba";
+import { AjustesWaha } from "../modo-prueba";
 import { useNegocio } from "../negocio";
-import { usePuesta } from "../puesta-en-marcha";
+import { abrirConexionQr, abrirPasosQr, usePuesta } from "../puesta-en-marcha";
 import { useConexiones, useEstado } from "../sistema";
 import { ESTILOS_TOQUE } from "./controles";
 
@@ -15,8 +14,12 @@ import { ESTILOS_TOQUE } from "./controles";
 // aprobados por WhatsApp y «Enviarme un WhatsApp de prueba». Sin título propio: lo pone Ajustes.
 // Con el botón de WhatsApp en la web (lo normal) ningún mensaje aprobado hace falta: el de bienvenida
 // solo sale con el formulario, y los demás son extras.
-// En el modo prueba, la fila de WhatsApp va en ámbar con «Desvincular» y «Pasar a WhatsApp oficial»,
-// sale la lista de números permitidos y lo que necesita mensajes aprobados dice que no está disponible.
+// Con WhatsApp por QR (WAHA; por dentro, el «modo prueba»), la fila de WhatsApp va en ámbar, debajo
+// sale el bloque de WAHA (aviso, estado, versión, motor, su panel, «Desvincular», «Pasar a la vía
+// oficial» y los números permitidos) y lo que necesita mensajes aprobados dice que no está disponible.
+// Con Meta en local, una línea ofrece conectar por QR.
+
+const NO_DISPONIBLE_QR = "No disponible con WhatsApp por QR: es de la vía oficial de Meta";
 
 const MINUTO = 60_000;
 const ESPERA_COMPROBAR_MS = 10_000;
@@ -274,8 +277,7 @@ function Fila(p: { fila: FilaConexion; comprobar: (forzar?: boolean) => Promise<
           {fila.nombre}
           <span className="sr-only">{fila.estado === "ok" ? ": funciona" : fila.estado === "atencion" ? ": te toca" : ": falla"}</span>
         </p>
-        <p className={`text-[13px] leading-[18px] [overflow-wrap:anywhere] ${prueba ? "font-medium text-atencion-texto" : "text-secundario"}`}>{fila.detalle}</p>
-        {prueba && <AccionesModoPrueba vinculado={fila.estado !== "error"} comprobar={p.comprobar} />}
+        <p className={`text-[13px] leading-[18px] [overflow-wrap:anywhere] ${prueba ? "font-medium text-atencion-texto" : "text-secundario"}`}>{prueba ? detalleQr(fila.detalle) : fila.detalle}</p>
         {error && (
           <p role="alert" className={`${ESTILOS_TOQUE.error} mt-1`}>
             {error}
@@ -386,31 +388,32 @@ function MensajesAprobados(): JSX.Element {
   );
 }
 
-/** «Desvincular» y «Pasar a WhatsApp oficial», debajo de la fila de WhatsApp en modo prueba. */
-function AccionesModoPrueba(p: { vinculado: boolean; comprobar: (forzar?: boolean) => Promise<void> }): JSX.Element {
-  const { abrir } = usePuesta();
-  return (
-    <div className="mt-2 flex flex-wrap items-center gap-2">
-      {p.vinculado && (
-        <button type="button" onClick={() => desvincular(() => void p.comprobar(true))} className={`${ESTILOS_TOQUE.botonSecundario} h-8 px-3 text-[13px]`}>
-          Desvincular
-        </button>
-      )}
-      <button type="button" onClick={() => pasarAOficial(() => abrir("whatsapp"))} className={`${ESTILOS_TOQUE.botonSecundario} h-8 px-3 text-[13px]`}>
-        Pasar a WhatsApp oficial
-      </button>
-    </div>
-  );
+/** El servidor aún llama «Modo prueba» a la conexión por QR: aquí se lee «Por QR · WAHA». */
+function detalleQr(detalle: string): string {
+  return detalle.replace(/^Modo prueba\b/, "Por QR · WAHA");
 }
 
-/** La lista de números permitidos del modo prueba, en Ajustes. */
-function PermitidosModoPrueba(): JSX.Element | null {
-  const { estado, poner } = useModoPrueba(false);
+/** El bloque de WAHA en Ajustes. */
+function BloqueWaha(p: { comprobar: (forzar?: boolean) => Promise<void> }): JSX.Element | null {
   const { prefijo } = useNegocio();
-  if (!estado?.activo) return null;
+  const { abrir } = usePuesta();
+  return <AjustesWaha prefijo={prefijo} abrirPasos={abrirPasosQr} alOficial={() => abrir("whatsapp")} alCambiar={() => void p.comprobar(true)} />;
+}
+
+/** Con Meta y en local: la otra vía, por QR con WAHA. */
+function OfrecerWaha(): JSX.Element {
   return (
-    <section className="flex flex-col gap-3 border-t border-linea pt-5">
-      <ListaPermitidos estado={estado} prefijo={prefijo} poner={poner} titulo={false} />
+    <section aria-labelledby="titulo-ofrecer-waha" className="flex items-start gap-3 border-y border-linea py-5">
+      <QrCode aria-hidden className="mt-0.5 size-4 shrink-0 text-secundario" strokeWidth={1.75} />
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <h3 id="titulo-ofrecer-waha" className="text-[14px] leading-5 font-medium text-tinta">
+          Conectar WhatsApp con un QR (WAHA)
+        </h3>
+        <p className={ESTILOS_TOQUE.ayuda}>Sin Meta: vinculas el móvil del negocio como en WhatsApp Web. No es la vía oficial.</p>
+      </div>
+      <button type="button" onClick={abrirConexionQr} className={`${ESTILOS_TOQUE.botonSecundario} h-8 px-3 text-[13px]`}>
+        Ver cómo
+      </button>
     </section>
   );
 }
@@ -421,14 +424,15 @@ function NoDisponible(p: { titulo: string; id: string }): JSX.Element {
       <h3 id={p.id} className="text-[14px] leading-5 font-medium text-tinta">
         {p.titulo}
       </h3>
-      <Estado texto={NO_DISPONIBLE_EN_PRUEBA} tono="gris" />
+      <Estado texto={NO_DISPONIBLE_QR} tono="gris" />
     </section>
   );
 }
 
 export function Conexiones(): JSX.Element {
   const { estado, comprobar } = useConexiones();
-  const prueba = useEstado()?.modoWhatsApp === "prueba";
+  const app = useEstado();
+  const prueba = app?.modoWhatsApp === "prueba";
   const [ahora, setAhora] = useState(() => Date.now());
   const [esperar, setEsperar] = useState(false);
   const temporizador = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -476,13 +480,15 @@ export function Conexiones(): JSX.Element {
 
       {prueba ? (
         <>
-          <PermitidosModoPrueba />
+          <BloqueWaha comprobar={comprobar} />
           <NoDisponible id="titulo-mensajes-aprobados" titulo="Mensajes aprobados por WhatsApp" />
           <NoDisponible id="titulo-whatsapp-prueba" titulo="Enviarme un WhatsApp de prueba" />
         </>
       ) : (
         <>
           {estado?.numeroDePrueba && <FilaNumeroDePrueba />}
+
+          {app?.modo === "local" && <OfrecerWaha />}
 
           <MensajesAprobados />
 

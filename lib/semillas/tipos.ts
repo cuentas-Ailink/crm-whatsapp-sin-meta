@@ -7,7 +7,11 @@ import type { Moneda } from "../regional";
 import type { EstadoLead, Lead, MotivoNoSigue, ReglasAgenda, Reserva } from "../tipos";
 import type { CampoLead, Vocabulario } from "../vocabulario";
 
-export interface OpcionesSemilla { sector: SectorId; base: SectorPreset; negocio: string; plantilla: string /* cuerpo */; reglas: ReglasAgenda; vocabulario: Vocabulario; campos: CampoLead[]; moneda: Moneda; servicios?: string[]; ocupados?: string[] }
+export interface OpcionesSemilla {
+  sector: SectorId; base: SectorPreset; negocio: string; plantilla: string /* cuerpo */; reglas: ReglasAgenda; vocabulario: Vocabulario; campos: CampoLead[]; moneda: Moneda; servicios?: string[]; ocupados?: string[];
+  /** El perfil del negocio (la línea 1 de sus instrucciones): un negocio de negocios/ puede traer sus propios ejemplos (lib/semillas/index.ts). */
+  perfil?: string;
+}
 export interface SemillaGenerada { leads: Record<string, Lead>; reservas: Reserva[] }
 export type GeneradorSemilla = (o: OpcionesSemilla, ahora: Date) => SemillaGenerada;
 export interface MensajeGuion {

@@ -3,7 +3,6 @@
 import { ExternalLink } from "lucide-react";
 import { useEffect, useId, useState, type JSX } from "react";
 import { LIMITES, mensajeWeb, type EntradaWeb } from "@/lib/configuracion";
-import { NO_DISPONIBLE_EN_PRUEBA } from "@/lib/modo-prueba-reglas";
 import { irA } from "../navegacion";
 import { useEstado } from "../sistema";
 import { guardarCampo } from "./guardar";
@@ -71,7 +70,7 @@ function Entrada({ datos, recargar }: PropsBloque): JSX.Element {
         ))}
       </div>
       {elegida === "formulario" && prueba && (
-        <Ayuda className="mt-2">{NO_DISPONIBLE_EN_PRUEBA}: el formulario necesita WhatsApp oficial. En modo prueba usa el botón de WhatsApp.</Ayuda>
+        <Ayuda className="mt-2">No disponible con WhatsApp por QR: el formulario necesita la vía oficial de Meta. Usa el botón de WhatsApp.</Ayuda>
       )}
       {elegida === "formulario" && !prueba && (
         <Ayuda className="mt-2">

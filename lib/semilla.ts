@@ -36,14 +36,14 @@ export const OPCIONES_POR_DEFECTO: OpcionesSemilla = {
   moneda: "EUR",
 };
 
-/** Los ejemplos del sector de `opciones.base` (reformas si no se dice), con el nombre del negocio. */
+/** Los ejemplos del sector de `opciones.base` (reformas si no se dice) o los propios de su perfil, con el nombre del negocio. */
 export function crearSemilla(negocio: string, ahora: Date, opciones?: Partial<OpcionesSemilla>): SemillaGenerada {
   const o: OpcionesSemilla = { ...OPCIONES_POR_DEFECTO };
   for (const [clave, valor] of Object.entries(opciones ?? {})) {
     if (valor !== undefined) (o as unknown as Record<string, unknown>)[clave] = valor;
   }
   o.negocio = negocio;
-  return generadorDe(o.base)(o, ahora);
+  return generadorDe(o.base, o.perfil)(o, ahora);
 }
 
 // ---- Azar y tiempo ----

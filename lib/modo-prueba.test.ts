@@ -13,18 +13,48 @@ import {
   autorizado,
   contenidoDe,
   cuerpoWebhook,
+  esLid,
   estaPermitido as permitidoEnElPuente,
   firma,
   hostLocal,
+  idCorto,
   idDeWamid,
+  jidDe,
   jidIgnorado,
   mensajeMeta,
+  nombreDe,
   telefonoDeJid,
   unificar,
   wamidDe,
 } from "../scripts/modo-prueba/traducir.mjs";
-import { VERSION_BAILEYS, activarModoPrueba, borrarModoPrueba, carpetaSesion, destinoModoPrueba, guardarPermitidos, leerModoPrueba, modoWhatsApp, puertoPuente } from "./modo-prueba";
-import { argumentosInstalacion, esperarPreparacion, estadoInstalacion, herramientaLista, prepararModoPrueba } from "./modo-prueba-puente";
+import { arrancarWahaFalso } from "../scripts/modo-prueba/waha-falso.mjs";
+import {
+  CONTENEDOR_WAHA,
+  IMAGENES_WAHA,
+  activarModoPrueba,
+  archivoModoPrueba,
+  asegurarClaveWaha,
+  borrarModoPrueba,
+  carpetaWaha,
+  destinoModoPrueba,
+  guardarPermitidos,
+  leerModoPrueba,
+  modoWhatsApp,
+  puertoPuente,
+  puertoWaha,
+} from "./modo-prueba";
+import {
+  TEXTOS_WAHA,
+  consultarInstalacion,
+  entornoWaha,
+  esperarPreparacion,
+  fijarDocker,
+  herramientaLista,
+  imagenWaha,
+  prepararModoPrueba,
+  quitarWaha,
+  type Docker,
+} from "./modo-prueba-puente";
 import { MAXIMO_PERMITIDOS, NO_DISPONIBLE_EN_PRUEBA, enmascararVinculado, estaPermitido, revisarPermitidos } from "./modo-prueba-reglas";
 import { enviarPlantilla, enviarTexto, marcarLeido } from "./whatsapp";
 
@@ -34,7 +64,7 @@ let carpeta: string;
 beforeEach(() => {
   carpeta = mkdtempSync(path.join(os.tmpdir(), "crm-modo-prueba-test-"));
   vi.stubEnv("DIR_MODO_PRUEBA", path.join(carpeta, "datos"));
-  vi.stubEnv("DIR_HERRAMIENTA_MODO_PRUEBA", path.join(carpeta, "herramienta"));
+  vi.stubEnv("PUERTO_WAHA", "");
   vi.stubEnv("CRM_DOMINIO", "");
   vi.stubEnv("MODO_PRUEBA_FALSO", "");
   const g = globalThis as unknown as { __modoPrueba?: unknown; __puentePrueba?: unknown };
@@ -49,45 +79,72 @@ afterEach(() => {
   rmSync(carpeta, { recursive: true, force: true });
 });
 
-// ─── La traducción: WhatsApp Web (Baileys) → aviso de Meta ───────────────────────────────────────
+// ─── La traducción: mensaje de WAHA → aviso de Meta ──────────────────────────────────────────────
 
-describe("traducción de un mensaje de Baileys al aviso de Meta", () => {
-  const base = { key: { remoteJid: "34600111222@s.whatsapp.net", fromMe: false, id: "ABC123" }, messageTimestamp: 1_800_000_000, pushName: "Laura" };
+describe("traducción de un mensaje de WAHA al aviso de Meta", () => {
+  // Como llega por el WebSocket de WAHA con el motor GOWS: el mensaje de WhatsApp va en _data.Message.
+  const gows = (Message: Record<string, unknown>, extra: Record<string, unknown> = {}) => ({
+    id: "false_34600111222@c.us_3EB0ABC123",
+    timestamp: 1_800_000_000,
+    from: "34600111222@c.us",
+    fromMe: false,
+    body: typeof Message.conversation === "string" ? Message.conversation : "",
+    hasMedia: false,
+    media: null,
+    _data: { Info: { Chat: "34600111222@c.us", PushName: "Laura", ID: "3EB0ABC123" }, Message },
+    ...extra,
+  });
 
   it("un texto", () => {
-    expect(mensajeMeta({ ...base, message: { conversation: "Hola" } }, "34600111222")).toEqual({
+    expect(mensajeMeta(gows({ conversation: "Hola" }), "34600111222")).toEqual({
       from: "34600111222",
-      id: "wamid.prueba.ABC123",
+      id: "wamid.prueba.3EB0ABC123",
       timestamp: "1800000000",
       type: "text",
       text: { body: "Hola" },
     });
+    expect(nombreDe(gows({ conversation: "Hola" }))).toBe("Laura");
   });
 
-  it("un texto con formato, dentro de un mensaje temporal y con la hora como Long", () => {
-    const largo = { toNumber: () => 1_800_000_001 };
-    const m = { ...base, messageTimestamp: largo, message: { ephemeralMessage: { message: { extendedTextMessage: { text: "¿Tenéis cita?" } } } } };
-    expect(mensajeMeta(m, "34600111222")).toMatchObject({ type: "text", text: { body: "¿Tenéis cita?" }, timestamp: "1800000001" });
+  it("un texto con formato, dentro de un mensaje temporal (y con NOWEB, en _data.message)", () => {
+    const m = gows({ ephemeralMessage: { message: { extendedTextMessage: { text: "¿Tenéis cita?" } } } });
+    expect(mensajeMeta(m, "34600111222")).toMatchObject({ type: "text", text: { body: "¿Tenéis cita?" } });
+    const noweb = { ...gows({}), _data: { pushName: "Ana", message: { conversation: "Hola" } } };
+    expect(mensajeMeta(noweb, "34600111222")).toMatchObject({ type: "text", text: { body: "Hola" } });
+    expect(nombreDe(noweb)).toBe("Ana");
   });
 
-  it("una nota de voz lleva su id para descargarla, como Meta", () => {
-    const m = { ...base, message: { audioMessage: { mimetype: "audio/ogg; codecs=opus", ptt: true } } };
-    expect(mensajeMeta(m, "34600111222")).toMatchObject({ type: "audio", audio: { id: "ABC123", mime_type: "audio/ogg; codecs=opus", voice: true } });
+  it("una nota de voz lleva su id para descargarla, como Meta (GOWS escribe «PTT»)", () => {
+    const m = gows({ audioMessage: { mimetype: "audio/ogg; codecs=opus", PTT: true } }, { hasMedia: true, media: { url: "http://127.0.0.1:3000/api/files/default/x.oga", mimetype: "audio/ogg; codecs=opus" } });
+    expect(mensajeMeta(m, "34600111222")).toMatchObject({ type: "audio", audio: { id: "3EB0ABC123", mime_type: "audio/ogg; codecs=opus", voice: true } });
   });
 
   it("foto, ubicación y lo desconocido: el webhook los convierte en «(foto)», «(ubicación)» y «(mensaje)»", () => {
-    expect(mensajeMeta({ ...base, message: { imageMessage: {} } }, "34600111222")).toMatchObject({ type: "image", image: { id: "ABC123" } });
-    expect(mensajeMeta({ ...base, message: { locationMessage: {} } }, "34600111222")).toMatchObject({ type: "location", location: {} });
-    expect(mensajeMeta({ ...base, message: { pollCreationMessage: {} } }, "34600111222")).toMatchObject({ type: "unsupported" });
+    expect(mensajeMeta(gows({ imageMessage: { caption: "x" } }), "34600111222")).toMatchObject({ type: "image", image: { id: "3EB0ABC123" } });
+    expect(mensajeMeta(gows({ locationMessage: {} }), "34600111222")).toMatchObject({ type: "location", location: {} });
+    expect(mensajeMeta(gows({ pollCreationMessage: {} }), "34600111222")).toMatchObject({ type: "unsupported" });
+  });
+
+  it("sin el mensaje de WhatsApp dentro (WEBJS), por lo que cuenta WAHA", () => {
+    const base = { id: "false_34600111222@c.us_AAA", timestamp: 1_800_000_000, from: "34600111222@c.us", fromMe: false, _data: { notifyName: "Eva" } };
+    expect(mensajeMeta({ ...base, body: "Hola", hasMedia: false }, "34600111222")).toMatchObject({ type: "text", text: { body: "Hola" } });
+    expect(mensajeMeta({ ...base, body: "", hasMedia: true, media: { mimetype: "audio/ogg; codecs=opus" } }, "34600111222")).toMatchObject({ type: "audio", audio: { id: "AAA", voice: true } });
+    expect(mensajeMeta({ ...base, body: "", hasMedia: true, media: { mimetype: "image/jpeg" } }, "34600111222")).toMatchObject({ type: "image" });
+    expect(mensajeMeta({ ...base, body: "", hasMedia: false }, "34600111222")).toMatchObject({ type: "unsupported" });
+    expect(nombreDe(base)).toBe("Eva");
+    expect(nombreDe({})).toBe("Cliente");
   });
 
   it("reacciones, avisos de protocolo, ediciones, textos vacíos y mensajes sin teléfono no pasan", () => {
-    expect(mensajeMeta({ ...base, message: { reactionMessage: { text: "👍" } } }, "34600111222")).toBeNull();
-    expect(mensajeMeta({ ...base, message: { protocolMessage: {} } }, "34600111222")).toBeNull();
-    expect(mensajeMeta({ ...base, message: { editedMessage: {} } }, "34600111222")).toBeNull();
-    expect(mensajeMeta({ ...base, message: { conversation: "   " } }, "34600111222")).toBeNull();
-    expect(mensajeMeta({ ...base, message: { conversation: "Hola" } }, null)).toBeNull();
-    expect(mensajeMeta({ ...base, message: undefined }, "34600111222")).toBeNull();
+    expect(mensajeMeta(gows({ reactionMessage: { text: "👍" } }), "34600111222")).toBeNull();
+    expect(mensajeMeta(gows({ protocolMessage: {} }), "34600111222")).toBeNull();
+    expect(mensajeMeta(gows({ editedMessage: {} }), "34600111222")).toBeNull();
+    expect(mensajeMeta(gows({ senderKeyDistributionMessage: {}, messageContextInfo: {} }), "34600111222")).toBeNull();
+    expect(mensajeMeta(gows({ conversation: "   " }), "34600111222")).toBeNull();
+    expect(mensajeMeta(gows({ conversation: "Hola" }), null)).toBeNull();
+    expect(mensajeMeta({ ...gows({ conversation: "Hola" }), id: undefined }, "34600111222")).toBeNull();
+    // Las claves de control al lado de un texto no lo tapan.
+    expect(mensajeMeta(gows({ messageContextInfo: {}, conversation: "Hola" }), "34600111222")).toMatchObject({ type: "text" });
   });
 
   it("quita los envoltorios (una sola vez, documento con texto)", () => {
@@ -96,7 +153,7 @@ describe("traducción de un mensaje de Baileys al aviso de Meta", () => {
   });
 
   it("el aviso tiene la forma que lee app/webhook y la firma es la de Meta", () => {
-    const mensaje = mensajeMeta({ ...base, message: { conversation: "Hola" } }, "5215512345678");
+    const mensaje = mensajeMeta(gows({ conversation: "Hola" }), "5215512345678");
     const cuerpo = cuerpoWebhook("5215512345678", "Laura", mensaje);
     const valor = cuerpo.entry[0].changes[0].value;
     expect(valor.messages[0]).toMatchObject({ from: "525512345678", type: "text" });
@@ -105,16 +162,24 @@ describe("traducción de un mensaje de Baileys al aviso de Meta", () => {
     expect(firma(texto, "secreto")).toBe(`sha256=${createHmac("sha256", "secreto").update(texto).digest("hex")}`);
   });
 
-  it("jids: grupos, difusiones y canales se ignoran; los @lid no son teléfonos", () => {
+  it("ids: grupos, difusiones, estados y canales se ignoran; los @lid no son teléfonos", () => {
     expect(jidIgnorado("123-456@g.us")).toBe(true);
+    expect(jidIgnorado("120363000000@g.us")).toBe(true);
     expect(jidIgnorado("status@broadcast")).toBe(true);
     expect(jidIgnorado("1203630@newsletter")).toBe(true);
-    expect(jidIgnorado("34600111222@s.whatsapp.net")).toBe(false);
+    expect(jidIgnorado("34600111222@c.us")).toBe(false);
+    expect(telefonoDeJid("34600111222@c.us")).toBe("34600111222");
     expect(telefonoDeJid("34600111222:12@s.whatsapp.net")).toBe("34600111222");
     expect(telefonoDeJid("1234567890123@lid")).toBeNull();
+    expect(esLid("1234567890123@lid")).toBe(true);
+    expect(esLid("34600111222@c.us")).toBe(false);
+    expect(jidDe("5215512345678")).toBe("525512345678@c.us");
     expect(unificar("5215512345678")).toBe("525512345678");
     expect(idDeWamid(wamidDe("XYZ"))).toBe("XYZ");
     expect(idDeWamid("wamid.HBgM")).toBeNull();
+    expect(idCorto("false_34600111222@c.us_3EB0A1")).toBe("3EB0A1");
+    expect(idCorto("true_120363@g.us_ABC_34600111222@c.us")).toBe("ABC");
+    expect(idCorto("")).toBeNull();
   });
 });
 
@@ -207,17 +272,36 @@ describe("el interruptor oficial / prueba", () => {
     expect(puertoPuente()).toBe(10999);
   });
 
-  it("la lista se guarda y se conserva al volver a elegirlo; volver a oficial lo borra todo", () => {
+  it("la lista y las claves se conservan al volver a elegirlo; volver a oficial lo borra todo", () => {
     const primero = activarModoPrueba();
+    expect(primero.claveWaha).toMatch(/^[A-Za-z0-9_-]{40,}$/);
+    expect(primero.claveWaha).not.toBe(primero.secreto);
     guardarPermitidos(["34612345678"]);
     const segundo = activarModoPrueba();
     expect(segundo.secreto).toBe(primero.secreto);
+    expect(segundo.claveWaha).toBe(primero.claveWaha);
     expect(leerModoPrueba()?.permitidos).toEqual(["34612345678"]);
-    mkdirSync(carpetaSesion(), { recursive: true });
-    writeFileSync(path.join(carpetaSesion(), "creds.json"), "{}");
+    mkdirSync(path.join(carpetaWaha(), "gows", "default"), { recursive: true });
+    writeFileSync(path.join(carpetaWaha(), "gows", "default", "gows.db"), "x");
     borrarModoPrueba();
     expect(modoWhatsApp()).toBe("oficial");
-    expect(existsSync(carpetaSesion())).toBe(false);
+    expect(existsSync(carpetaWaha())).toBe(false);
+  });
+
+  it("un archivo de antes de WAHA (sin clave de WAHA) sigue valiendo y la clave se crea al preparar", () => {
+    mkdirSync(path.dirname(archivoModoPrueba()), { recursive: true });
+    writeFileSync(archivoModoPrueba(), JSON.stringify({ version: 1, modo: "prueba", secreto: "s".repeat(43), permitidos: ["34612345678"], aceptadoEn: 1 }));
+    expect(leerModoPrueba()).toMatchObject({ claveWaha: "", permitidos: ["34612345678"] });
+    const clave = asegurarClaveWaha();
+    expect(clave).toMatch(/^[A-Za-z0-9_-]{40,}$/);
+    expect(leerModoPrueba()).toMatchObject({ claveWaha: clave, secreto: "s".repeat(43), permitidos: ["34612345678"] });
+    expect(asegurarClaveWaha()).toBe(clave);
+  });
+
+  it("WAHA en 127.0.0.1:3000, o en PUERTO_WAHA", () => {
+    expect(puertoWaha()).toBe(3000);
+    vi.stubEnv("PUERTO_WAHA", "3100");
+    expect(puertoWaha()).toBe(3100);
   });
 
   it("en modo prueba los envíos van al puente con su secreto; las plantillas no salen", async () => {
@@ -253,67 +337,187 @@ describe("el interruptor oficial / prueba", () => {
   });
 });
 
-// ─── La instalación bajo demanda (con el instalador simulado) ────────────────────────────────────
+// ─── Docker y WAHA (con un docker simulado y el WAHA de mentira) ─────────────────────────────────
 
-describe("instalación bajo demanda", () => {
-  const instalarDeMentira = async (dir: string) => {
-    for (const [nombre, version] of [
-      ["baileys", VERSION_BAILEYS],
-      ["libsignal", "6.0.0"],
-    ]) {
-      mkdirSync(path.join(dir, "node_modules", nombre), { recursive: true });
-      writeFileSync(path.join(dir, "node_modules", nombre, "package.json"), JSON.stringify({ name: nombre, version }));
-    }
-  };
+describe("Docker y WAHA", () => {
+  type Llamada = { args: string[]; entorno: string | null };
+  let llamadas: Llamada[];
+  let waha: Awaited<ReturnType<typeof arrancarWahaFalso>> | null;
 
-  it("instala la primera vez, en su carpeta, y luego arranca el puente", async () => {
+  /** Un docker de mentira: cada orden contesta lo que diga `respuestas` (por su primer argumento). */
+  function dockerSimulado(respuestas: Partial<Record<string, (args: string[]) => Awaited<ReturnType<Docker>>>> = {}): Docker {
+    return async (args, o) => {
+      const archivo = args.includes("--env-file") ? args[args.indexOf("--env-file") + 1] : null;
+      llamadas.push({ args, entorno: archivo && existsSync(archivo) ? readFileSync(archivo, "utf8") : null });
+      const clave = args[0] === "image" || args[0] === "container" ? `${args[0]} ${args[1]}` : args[0];
+      const respuesta = respuestas[clave];
+      if (respuesta) {
+        const r = respuesta(args);
+        if (args[0] === "pull") for (const linea of r.salida.split("\n")) o?.alLinea?.(linea);
+        return r;
+      }
+      if (clave === "version") return { codigo: 0, salida: "amd64\n", errores: "" };
+      if (clave === "image inspect" || clave === "container inspect") return { codigo: 1, salida: "", errores: "Error: No such object" };
+      return { codigo: 0, salida: "", errores: "" };
+    };
+  }
+  const bien = (salida = "") => ({ codigo: 0, salida, errores: "" });
+  const mal = (errores: string) => ({ codigo: 1, salida: "", errores });
+  const ordenes = () => llamadas.map((l) => l.args.slice(0, 2).join(" "));
+
+  beforeEach(() => {
+    llamadas = [];
+    waha = null;
+    vi.spyOn(console, "log").mockImplementation(() => {});
+  });
+  afterEach(async () => {
+    fijarDocker(null);
+    await waha?.cerrar();
+  });
+
+  /** Activa el modo prueba y deja un WAHA de mentira con su clave en PUERTO_WAHA (como si el contenedor ya contestara). */
+  async function conWaha() {
+    const { claveWaha } = activarModoPrueba();
+    waha = await arrancarWahaFalso({ clave: claveWaha });
+    vi.stubEnv("PUERTO_WAHA", String(waha.puerto));
+    return claveWaha;
+  }
+
+  it("sin Docker, con Docker cerrado o sin permiso: lo dice la fase y no se arranca nada", async () => {
     activarModoPrueba();
-    const instalador = vi.fn(instalarDeMentira);
+    fijarDocker(async () => ({ codigo: null, salida: "", errores: "ENOENT" }));
+    expect((await consultarInstalacion()).instalacion.fase).toBe("sin-docker");
+    fijarDocker(async () => mal("Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?"));
+    expect((await consultarInstalacion()).instalacion.fase).toBe("docker-parado");
     const arrancar = vi.fn(async () => {});
-    vi.spyOn(console, "log").mockImplementation(() => {});
-    expect(herramientaLista()).toBe(false);
-    expect(estadoInstalacion().fase).toBe("sin-instalar");
-    prepararModoPrueba({ instalador, arrancar });
-    expect(estadoInstalacion().fase).toBe("instalando");
-    prepararModoPrueba({ instalador, arrancar }); // mientras instala, no hace nada
+    prepararModoPrueba({ arrancar });
     await esperarPreparacion();
-    expect(instalador).toHaveBeenCalledTimes(1);
-    expect(instalador).toHaveBeenCalledWith(path.join(carpeta, "herramienta"));
-    expect(estadoInstalacion().fase).toBe("preparada");
+    expect(arrancar).not.toHaveBeenCalled();
+    expect(await consultarInstalacion()).toMatchObject({ instalacion: { fase: "docker-parado", error: null }, waha: null });
+    fijarDocker(async () => mal("permission denied while trying to connect to the Docker daemon socket at unix:///var/run/docker.sock"));
+    expect((await consultarInstalacion()).instalacion).toMatchObject({ fase: "error", error: TEXTOS_WAHA.sinPermiso });
+  });
+
+  it("con Docker abierto y WAHA sin arrancar: «preparada» sin datos de WAHA", async () => {
+    activarModoPrueba();
+    fijarDocker(dockerSimulado());
+    expect(await consultarInstalacion()).toEqual({ instalacion: { fase: "preparada", paso: null, segundos: null, error: null }, waha: null });
+  });
+
+  it("la primera vez: descarga la imagen fijada, arranca el contenedor solo en 127.0.0.1 y luego el puente", async () => {
+    const clave = await conWaha();
+    let paso: string | null = null;
+    fijarDocker(
+      dockerSimulado({
+        pull: () => bien(["aaaaaaaaaaaa: Pulling fs layer", "bbbbbbbbbbbb: Pulling fs layer", "aaaaaaaaaaaa: Pull complete"].join("\n")),
+      }),
+    );
+    const arrancar = vi.fn(async () => {});
+    prepararModoPrueba({ arrancar });
+    expect((await consultarInstalacion()).instalacion.fase).toBe("instalando");
+    prepararModoPrueba({ arrancar }); // mientras trabaja, no hace nada
+    paso = (await consultarInstalacion()).instalacion.paso;
+    expect(paso).toBeTruthy();
+    await esperarPreparacion();
     expect(arrancar).toHaveBeenCalledTimes(1);
-    // La segunda vez ya no instala.
-    prepararModoPrueba({ instalador, arrancar });
-    expect(instalador).toHaveBeenCalledTimes(1);
+    expect(ordenes()).toEqual(["version --format", "image inspect", "pull " + IMAGENES_WAHA.amd64, "container inspect", "run -d"]);
+    const run = llamadas.find((l) => l.args[0] === "run")!;
+    const a = run.args;
+    expect(a[a.indexOf("--name") + 1]).toBe(CONTENEDOR_WAHA);
+    expect(a[a.indexOf("--restart") + 1]).toBe("unless-stopped");
+    expect(a[a.indexOf("-p") + 1]).toBe(`127.0.0.1:${waha!.puerto}:3000`);
+    expect(a[a.indexOf("-v") + 1]).toBe(`${carpetaWaha()}:/app/.sessions`);
+    expect(a[a.length - 1]).toBe(IMAGENES_WAHA.amd64);
+    // La clave nunca va en la línea de órdenes: va en un archivo que se borra al momento.
+    expect(a.join(" ")).not.toContain(clave);
+    expect(run.entorno).toContain(`WAHA_API_KEY=${clave}`);
+    expect(run.entorno).toContain("WHATSAPP_DEFAULT_ENGINE=GOWS");
+    expect(run.entorno).toContain(`WAHA_BASE_URL=http://127.0.0.1:${waha!.puerto}`);
+    expect(existsSync(a[a.indexOf("--env-file") + 1])).toBe(false);
+    expect(existsSync(carpetaWaha())).toBe(true);
+    expect(herramientaLista()).toBe(true);
+    expect(await consultarInstalacion()).toEqual({
+      instalacion: { fase: "preparada", paso: null, segundos: null, error: null },
+      waha: { version: "2026.11.1", motor: "GOWS", panel: `http://localhost:${waha!.puerto}/dashboard` },
+    });
   });
 
-  it("si falla, lo dice en español y se puede reintentar", async () => {
-    vi.spyOn(console, "log").mockImplementation(() => {});
-    prepararModoPrueba({ instalador: async () => Promise.reject(new Error("npm ERR! code ENOTFOUND")), arrancar: async () => {} });
+  it("con todo ya hecho no descarga ni rehace nada; si el contenedor es de antes, lo rehace", async () => {
+    await conWaha();
+    const huellaDe = () => llamadas.find((l) => l.args[0] === "run")!.args.find((x) => x.startsWith("crm.config="))!.slice("crm.config=".length);
+    fijarDocker(dockerSimulado({ "image inspect": () => bien("sha256:x") }));
+    prepararModoPrueba({ arrancar: async () => {} });
     await esperarPreparacion();
-    expect(estadoInstalacion()).toMatchObject({ fase: "error", error: "No se ha podido preparar el modo prueba. Vuelve a intentarlo en un momento." });
-    // Una instalación a medias (otra versión) no cuenta como lista.
-    mkdirSync(path.join(carpeta, "herramienta", "node_modules", "baileys"), { recursive: true });
-    writeFileSync(path.join(carpeta, "herramienta", "node_modules", "baileys", "package.json"), JSON.stringify({ version: "6.7.24" }));
-    expect(herramientaLista()).toBe(false);
+    const huella = huellaDe();
+    llamadas = [];
+    fijarDocker(dockerSimulado({ "image inspect": () => bien("sha256:x"), "container inspect": () => bien(`true|${huella}\n`) }));
+    prepararModoPrueba({ arrancar: async () => {} });
+    await esperarPreparacion();
+    expect(ordenes()).toEqual(["version --format", "image inspect", "container inspect"]);
+    llamadas = [];
+    fijarDocker(dockerSimulado({ "image inspect": () => bien("sha256:x"), "container inspect": () => bien(`false|${huella}\n`) }));
+    prepararModoPrueba({ arrancar: async () => {} });
+    await esperarPreparacion();
+    expect(ordenes()).toEqual(["version --format", "image inspect", "container inspect", "start crm-waha"]);
+    llamadas = [];
+    fijarDocker(dockerSimulado({ "image inspect": () => bien("sha256:x"), "container inspect": () => bien("true|otra-huella\n") }));
+    prepararModoPrueba({ arrancar: async () => {} });
+    await esperarPreparacion();
+    expect(ordenes()).toEqual(["version --format", "image inspect", "container inspect", "rm -f", "run -d"]);
   });
 
-  it("solo Baileys con su versión exacta y sin ejecutar scripts de instalación", () => {
-    const argumentos = argumentosInstalacion();
-    expect(VERSION_BAILEYS).toBe("7.0.0-rc14");
-    expect(argumentos).toContain(`baileys@${VERSION_BAILEYS}`);
-    for (const opcion of ["--ignore-scripts", "--save-exact", "--legacy-peer-deps", "--omit=dev"]) expect(argumentos).toContain(opcion);
-    expect(argumentos.filter((a) => !a.startsWith("-"))).toEqual(["install", `baileys@${VERSION_BAILEYS}`]);
+  it("en un Mac con Apple Silicon, la imagen arm64", async () => {
+    expect(imagenWaha("arm64")).toBe(IMAGENES_WAHA.arm64);
+    expect(imagenWaha("aarch64")).toBe(IMAGENES_WAHA.arm64);
+    expect(imagenWaha("amd64")).toBe(IMAGENES_WAHA.amd64);
+    for (const imagen of Object.values(IMAGENES_WAHA)) expect(imagen).toMatch(/^devlikeapro\/waha:gows(-arm)?-2026\.11\.1@sha256:[0-9a-f]{64}$/);
   });
 
-  it("Baileys y libsignal nunca están en las dependencias del CRM, y su carpeta no se sube", () => {
+  it("los fallos se cuentan con qué hacer, y se puede reintentar", async () => {
+    await conWaha();
+    for (const [respuestas, texto] of [
+      [{ pull: () => mal("toomanyrequests: You have reached your unauthenticated pull rate limit") }, TEXTOS_WAHA.limiteDescargas],
+      [{ pull: () => mal("Error response from daemon: Get \"https://registry-1.docker.io/v2/\": dial tcp: lookup registry-1.docker.io: no such host") }, TEXTOS_WAHA.sinInternet],
+      [{ pull: () => mal("write /var/lib/docker/tmp/x: no space left on device") }, TEXTOS_WAHA.sinEspacio],
+      [{ "image inspect": () => bien("x"), run: () => mal("Bind for 127.0.0.1:3000 failed: port is already allocated") }, TEXTOS_WAHA.puertoOcupado(waha!.puerto)],
+      [{ "image inspect": () => bien("x"), run: () => mal("Mounts denied: The path /x is not shared from the host and is not known to Docker.") }, TEXTOS_WAHA.carpetaNoCompartida],
+    ] as const) {
+      llamadas = [];
+      fijarDocker(dockerSimulado(respuestas as Parameters<typeof dockerSimulado>[0]));
+      const arrancar = vi.fn(async () => {});
+      prepararModoPrueba({ arrancar });
+      await esperarPreparacion();
+      expect(arrancar).not.toHaveBeenCalled();
+      // WAHA de mentira contesta, pero el error de la preparación manda hasta que se reintente... salvo
+      // que WAHA conteste: entonces está preparado. Aquí se mira el error que queda guardado.
+      await waha!.cerrar();
+      expect((await consultarInstalacion()).instalacion).toMatchObject({ fase: "error", error: texto });
+      waha = await arrancarWahaFalso({ clave: leerModoPrueba()!.claveWaha, puerto: waha!.puerto });
+      if (ordenes().includes("run -d")) expect(ordenes()).toContain("rm -f");
+    }
+  });
+
+  it("volver a la vía oficial quita el contenedor (la imagen se queda)", async () => {
+    activarModoPrueba();
+    fijarDocker(dockerSimulado());
+    await quitarWaha();
+    expect(llamadas.map((l) => l.args)).toEqual([["rm", "-f", CONTENEDOR_WAHA]]);
+  });
+
+  it("la configuración de WAHA: GOWS, solo notas de voz y la clave también para su panel", () => {
+    const entorno = entornoWaha("k".repeat(43));
+    expect(entorno).toEqual(expect.arrayContaining(["WHATSAPP_DEFAULT_ENGINE=GOWS", "WHATSAPP_FILES_MIMETYPES=audio", "WAHA_PRINT_QR=false", `WAHA_DASHBOARD_PASSWORD=${"k".repeat(43)}`]));
+  });
+
+  it("WAHA nunca está en las dependencias del CRM, y lo que guarda no se sube", () => {
     const paquete = readFileSync(path.join(RAIZ, "package.json"), "utf8");
     const candado = readFileSync(path.join(RAIZ, "pnpm-lock.yaml"), "utf8");
-    for (const nombre of ["baileys", "libsignal", "whatsapp-rust-bridge"]) {
+    for (const nombre of ["baileys", "libsignal", "whatsapp-web.js", "@adiwajshing"]) {
       expect(paquete).not.toContain(nombre);
       expect(candado).not.toContain(nombre);
     }
-    expect(readFileSync(path.join(RAIZ, ".gitignore"), "utf8")).toMatch(/^\/\.herramientas\/$/m);
     expect(readFileSync(path.join(RAIZ, ".gitignore"), "utf8")).toMatch(/^\/datos\/$/m);
+    expect(existsSync(path.join(RAIZ, "scripts", "modo-prueba", "baileys.mjs"))).toBe(false);
   });
 });
 

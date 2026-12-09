@@ -32,6 +32,7 @@ import { detectarSpam } from "./spam";
 import { crearSemilla, generarSector, huecosProtegidos, momentoEn, OPCIONES_POR_DEFECTO } from "./semilla";
 import { generadorDe } from "./semillas/index";
 import { generarClinica } from "./semillas/clinica";
+import { generarClinicaCapilar, PERFIL_CLINICA_CAPILAR } from "./semillas/clinica-capilar";
 import { generarGenerico } from "./semillas/generico";
 import { generarInmobiliaria } from "./semillas/inmobiliaria";
 import { DATOS_REFORMAS, generarReformas } from "./semillas/reformas";
@@ -360,6 +361,27 @@ const SECTORES_EJEMPLO: Sector[] = [
   },
 ];
 
+// La clínica capilar de negocios/clinica-capilar.json, con sus propios ejemplos (solo WhatsApp y a mano).
+const CAPILAR = JSON.parse(leer("negocios/clinica-capilar.json")) as NegocioExportado;
+SECTORES_EJEMPLO.push({
+  nombre: "clínica capilar",
+  base: "clinica",
+  generador: generarClinicaCapilar,
+  perfil: { id: PERFIL_CLINICA_CAPILAR, nombre: CAPILAR.nombre, hash: "" },
+  guardada: {
+    version: 1,
+    rev: 0,
+    perfiles: { [PERFIL_CLINICA_CAPILAR]: { sector: "personalizado", base: "clinica", ...CAPILAR.configuracion, negocio: { ...CAPILAR.configuracion.negocio, nombre: CAPILAR.nombre } } },
+    sistema: {},
+  },
+  cuotas: [3, 8, 7, 10, 2],
+  persona: { pases: 4, pasesNo: ["No contesta", "Se lo ha pensado"], tras: 6, si: [[3_900, 500], [4_600, undefined]], no: ["Ha elegido a otro", "Precio", "Se lo ha pensado"] },
+  manual: 3,
+  carga: [3, 6],
+  campana: "Valoración capilar Madrid",
+  anuncio: "¿Notas las entradas? Valoración capilar gratuita",
+});
+
 const SINTOMAS = /dolor|duele|sangr|inflam|hinch|fiebre|infecci|flem[oó]n|roto|partid/i;
 const DIA_MS = 86_400_000;
 const CIERRE_PERSONA = "Si prefieres hablar con una persona, dímelo por aquí.";
@@ -407,7 +429,7 @@ describe.each(SECTORES_EJEMPLO)("ejemplos de $nombre", (sector) => {
 
   it("el generador es el del sector y reformas no cambia", () => {
     expect(config.base).toBe(sector.base);
-    expect(generadorDe(sector.base)).toBe(sector.generador);
+    expect(generadorDe(sector.base, config.perfil.id)).toBe(sector.generador);
     expect(generadorDe("reformas")).toBe(generarReformas);
     expect(crearSemilla("Estudio de reformas", AHORA)).toEqual(generarSector(DATOS_REFORMAS, OPCIONES_POR_DEFECTO, AHORA));
     expect(semilla(AHORA)).toEqual(sector.generador({ ...o }, AHORA));
@@ -627,7 +649,8 @@ describe.each(SECTORES_EJEMPLO)("ejemplos de $nombre", (sector) => {
       } else if (l.fuente) expect(l.fuente).toEqual({ tipo: "buscador", plataforma: "Google" });
     }
     if (sector.campana === undefined) expect(lista.some((l) => l.fuente?.tipo === "buscador")).toBe(true);
-    else expect(lista.filter((l) => l.origen === "formulario" && l.fuente?.tipo === "anuncio").length).toBeGreaterThan(lista.filter((l) => l.origen === "formulario" && l.fuente?.tipo === "buscador").length);
+    else if (lista.some((l) => l.origen === "formulario")) expect(lista.filter((l) => l.origen === "formulario" && l.fuente?.tipo === "anuncio").length).toBeGreaterThan(lista.filter((l) => l.origen === "formulario" && l.fuente?.tipo === "buscador").length);
+    else expect(lista.some((l) => l.fuente?.tipo === "anuncio")).toBe(true);
     expect(JSON.stringify(semilla(AHORA))).not.toMatch(/"(asignado|autor|proyectos|equipo)":/);
   });
 
@@ -722,7 +745,7 @@ describe.each(SECTORES_EJEMPLO)("ejemplos de $nombre", (sector) => {
     });
   }
 
-  if (sector.base === "clinica") {
+  if (sector.nombre === "clínica") {
     it("sin síntomas fuera del único mensaje de la urgencia (RGPD)", () => {
       const urgencias = leads().filter((l) => l.motivoPersona === "Posible urgencia");
       expect(urgencias).toHaveLength(1);
