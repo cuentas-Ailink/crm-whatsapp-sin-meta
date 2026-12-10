@@ -54,11 +54,15 @@ interface Tienda {
   aplazada: boolean | null;
   /** Lo último que se sabe del mensaje de bienvenida en Meta (para la pantalla final). */
   bienvenida: EstadoPlantilla["estado"] | null;
+  /** Ha elegido a mano la vía oficial de Meta. En local, sin esto, el paso 3 es siempre el QR de WAHA. */
+  oficial: boolean;
+  /** Acaba de activar WAHA en esta pestaña: el paso 3 ya es el QR, sin esperar a /api/estado. */
+  qr: boolean;
 }
 
 const CLAVE_APLAZADA = "crm:puesta-luego";
 const ORDEN: PasoPuesta[] = ["negocio", "claude", "whatsapp", "primer"];
-const INICIAL: Tienda = Object.freeze({ abierta: false, pantalla: null, hechos: [], aplazada: null, bienvenida: null }) as Tienda;
+const INICIAL: Tienda = Object.freeze({ abierta: false, pantalla: null, hechos: [], aplazada: null, bienvenida: null, oficial: false, qr: false }) as Tienda;
 
 let tienda: Tienda = INICIAL;
 const oyentes = new Set<() => void>();
@@ -203,6 +207,14 @@ const PASOS: Record<PasoPuesta, { numero: number; titulo: string }> = {
 const TITULO_QR = "Conecta tu WhatsApp con un QR";
 
 const enPrueba = (estado: EstadoApp | null): boolean => estado?.modoWhatsApp === "prueba";
+
+/**
+ * En local el paso 3 es el QR de WAHA salvo que se haya elegido a mano la vía oficial o Meta ya esté
+ * conectado de antes. Así nadie acaba pegando un token de Meta por entrar a la puesta por otro paso.
+ */
+function pideQr(estado: EstadoApp, t: Tienda): boolean {
+  return estado.modo === "local" && !enPrueba(estado) && !t.oficial && !estado.puesta.whatsapp;
+}
 
 function Marcas(p: { estado: EstadoApp; hechos: PasoPuesta[]; actual: PasoPuesta }): JSX.Element {
   return (
@@ -349,7 +361,7 @@ export function PuestaEnMarcha(): JSX.Element | null {
     }
   };
 
-  const ancho = pantalla === "whatsapp" && !enPrueba(estado) ? "max-w-[720px] lg:max-w-[1080px]" : "max-w-[720px]";
+  const ancho = pantalla === "whatsapp" && !enPrueba(estado) && !t.qr && !pideQr(estado, t) ? "max-w-[720px] lg:max-w-[1080px]" : "max-w-[720px]";
 
   return (
     <div
@@ -374,7 +386,7 @@ export function PuestaEnMarcha(): JSX.Element | null {
       <div key={pantalla} className={`mx-auto flex min-h-full w-full flex-col px-6 py-14 max-sm:px-4 max-sm:py-12 ${ancho}`}>
         {pantalla === "bienvenida" && (
           <Bienvenida
-            empezar={() => cambiar({ pantalla: pendientes[0] ?? "negocio" })}
+            empezar={() => cambiar({ pantalla: pendientes[0] ?? "negocio", oficial: estado.modo === "local" && !enPrueba(estado) ? true : t.oficial })}
             probar={estado.modo === "local" && !enPrueba(estado) ? () => cambiar({ pantalla: "aviso-prueba" }) : null}
             prueba={enPrueba(estado)}
             aplazar={aplazar}
@@ -382,15 +394,27 @@ export function PuestaEnMarcha(): JSX.Element | null {
         )}
         {pantalla === "aviso-prueba" && (
           <AvisoPrueba
-            seguir={() => cambiar({ pantalla: (["negocio", "claude"] as PasoPuesta[]).find((x) => !hecho(estado, t.hechos, x)) ?? "whatsapp" })}
+            seguir={() => cambiar({ qr: true, oficial: false, pantalla: (["negocio", "claude"] as PasoPuesta[]).find((x) => !hecho(estado, t.hechos, x)) ?? "whatsapp" })}
             volver={() => cambiar({ pantalla: "bienvenida" })}
+            oficial={() => cambiar({ oficial: true, pantalla: "whatsapp" })}
             aplazar={aplazar}
           />
         )}
         {pantalla === "negocio" && <PasoNegocio estado={estado} hechos={t.hechos} aplazar={aplazar} />}
         {pantalla === "claude" && <PasoClaude estado={estado} hechos={t.hechos} aplazar={aplazar} />}
         {pantalla === "whatsapp" &&
-          (enPrueba(estado) ? <PasoQr estado={estado} hechos={t.hechos} aplazar={aplazar} /> : <PasoWhatsApp estado={estado} hechos={t.hechos} aplazar={aplazar} />)}
+          (enPrueba(estado) || t.qr ? (
+            <PasoQr estado={estado} hechos={t.hechos} aplazar={aplazar} />
+          ) : pideQr(estado, t) ? (
+            // En local, la vía principal es WAHA: sin haberlo activado, el paso 3 empieza por su aviso, nunca por Meta.
+            <AvisoPrueba
+              seguir={() => cambiar({ qr: true, oficial: false })}
+              oficial={() => cambiar({ oficial: true })}
+              aplazar={aplazar}
+            />
+          ) : (
+            <PasoWhatsApp estado={estado} hechos={t.hechos} aplazar={aplazar} />
+          ))}
         {pantalla === "primer" && <PasoPrimer estado={estado} hechos={t.hechos} aplazar={aplazar} />}
         {pantalla === "final" && (
           <Final bienvenida={t.bienvenida} conFormulario={estado?.configuracion.web?.entrada === "formulario"} prueba={enPrueba(estado)} />
@@ -469,7 +493,7 @@ function Bienvenida(p: { empezar: () => void; probar: (() => void) | null; prueb
 
 // ─── Aviso antes de activar WAHA ─────────────────────────────────────────────────────────────────
 
-function AvisoPrueba(p: { seguir: () => void; volver: () => void; aplazar: () => void }): JSX.Element {
+function AvisoPrueba(p: { seguir: () => void; volver?: () => void; oficial: () => void; aplazar: () => void }): JSX.Element {
   const id = useId();
   const [acepto, setAcepto] = useState(false);
   const [enviando, setEnviando] = useState(false);
@@ -521,8 +545,13 @@ function AvisoPrueba(p: { seguir: () => void; volver: () => void; aplazar: () =>
           <button type="submit" disabled={!acepto || enviando} className={`${ESTILOS_TOQUE.boton} h-11 px-6 text-[15px]`}>
             {enviando ? "Un momento…" : "Activar y seguir"}
           </button>
-          <button type="button" onClick={p.volver} className={`${ESTILOS_TOQUE.botonTexto} font-normal text-secundario hover:text-tinta`}>
-            Volver
+          {p.volver && (
+            <button type="button" onClick={p.volver} className={`${ESTILOS_TOQUE.botonTexto} font-normal text-secundario hover:text-tinta`}>
+              Volver
+            </button>
+          )}
+          <button type="button" onClick={p.oficial} className={`${ESTILOS_TOQUE.botonTexto} font-normal text-secundario hover:text-tinta`}>
+            Prefiero la vía oficial de Meta
           </button>
         </div>
       </form>

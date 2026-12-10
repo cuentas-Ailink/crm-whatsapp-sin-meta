@@ -317,7 +317,10 @@ export async function comprobarClaveClaude(
     log(`Clave de Claude comprobada; Anthropic avisa: ${mensaje || "petición rechazada (400)"}`);
     return { ok: true };
   }
-  if (status === 404) return { ok: false, error: explicarClaude(404), guardable: true };
+  if (status === 404) {
+    log(`Clave de Claude sin acceso al modelo ${modelo || process.env.MODELO || "claude-haiku-5-5"}; Anthropic dice: ${mensaje || "no encontrado (404)"}`);
+    return { ok: false, error: explicarClaude(404), guardable: true };
+  }
   if (status === 429 || status === 529) return { ok: false, error: explicarClaude(status), guardable: true };
   return { ok: false, error: explicarClaude(status, mensaje), guardable: false };
 }

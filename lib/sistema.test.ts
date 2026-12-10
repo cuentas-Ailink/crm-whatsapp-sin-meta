@@ -289,7 +289,7 @@ describe("estadoConexiones", () => {
     it("modelo", async () => {
       vi.mocked(claves.comprobarClaveClaude).mockResolvedValue(falloClaude("claude.modelo"));
       const f = filaDe(await estadoConexiones(), "claude");
-      expect(f).toMatchObject({ estado: "error", detalle: "Tu clave no tiene acceso a ese modelo. Elige el otro modelo en Ajustes → Avanzado." });
+      expect(f).toMatchObject({ estado: "error", detalle: "Tu clave no tiene acceso a ese modelo. Elige el otro modelo en Ajustes → Avanzado o crea una clave nueva en platform.claude.com → API Keys." });
       expect(f?.accion).toBeUndefined();
     });
 

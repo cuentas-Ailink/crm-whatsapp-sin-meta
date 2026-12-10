@@ -17,7 +17,7 @@ const TABLA: [CodigoError, string, string, string | undefined][] = [
   ["meta.otro", "Meta ha rechazado el envío", OTRA_VEZ, undefined],
   ["claude.clave", "Esa clave no es válida", "Cópiala otra vez de platform.claude.com → API Keys.", "claude"],
   ["claude.saldo", "Tu cuenta de Anthropic no tiene saldo", "Añádelo en Billing y pulsa Reintentar.", "claude"],
-  ["claude.modelo", "Tu clave no tiene acceso a ese modelo", "Elige el otro modelo en Ajustes → Avanzado.", undefined],
+  ["claude.modelo", "Tu clave no tiene acceso a ese modelo", "Elige el otro modelo en Ajustes → Avanzado o crea una clave nueva en platform.claude.com → API Keys.", undefined],
   ["claude.ocupado", "Claude está saturado ahora mismo", OTRA_VEZ, undefined],
   ["ngrok.token", "Esa clave de ngrok no vale", "Cópiala de dashboard.ngrok.com → Your Authtoken.", "whatsapp"],
   ["ngrok.ocupado", "Tu túnel ya está abierto en otro ordenador", "Ciérralo allí y vuelve a intentarlo.", "whatsapp"],

@@ -54,7 +54,7 @@ const TABLA: Record<CodigoError, { titulo: string; solucion: string; paso?: Paso
   "meta.otro": { titulo: "Meta ha rechazado el envío", solucion: OTRA_VEZ },
   "claude.clave": { titulo: "Esa clave no es válida", solucion: "Cópiala otra vez de platform.claude.com → API Keys.", paso: "claude" },
   "claude.saldo": { titulo: "Tu cuenta de Anthropic no tiene saldo", solucion: "Añádelo en Billing y pulsa Reintentar.", paso: "claude" },
-  "claude.modelo": { titulo: "Tu clave no tiene acceso a ese modelo", solucion: "Elige el otro modelo en Ajustes → Avanzado." },
+  "claude.modelo": { titulo: "Tu clave no tiene acceso a ese modelo", solucion: "Elige el otro modelo en Ajustes → Avanzado o crea una clave nueva en platform.claude.com → API Keys." },
   "claude.ocupado": { titulo: "Claude está saturado ahora mismo", solucion: OTRA_VEZ },
   "ngrok.token": { titulo: "Esa clave de ngrok no vale", solucion: "Cópiala de dashboard.ngrok.com → Your Authtoken.", paso: "whatsapp" },
   "ngrok.ocupado": { titulo: "Tu túnel ya está abierto en otro ordenador", solucion: "Ciérralo allí y vuelve a intentarlo.", paso: "whatsapp" },

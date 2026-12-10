@@ -376,6 +376,10 @@ const servidor = createServer(async (req, res) => {
         },
       });
     }
+    // Una clave sin acceso al modelo rápido (pasa con algunas cuentas): la puesta en marcha prueba el otro.
+    if (String(req.headers["x-api-key"] ?? "").includes("sin-haiku") && cuerpo.model === "claude-haiku-5-5") {
+      return responder(res, 404, { type: "error", error: { type: "not_found_error", message: "model: claude-haiku-5-5" } });
+    }
     peticionesClaude.push({ system: textoDeSistema(cuerpo.system), messages: cuerpo.messages, tools: (cuerpo.tools ?? []).map((t) => t.name), effort: cuerpo.output_config?.effort });
     const respuesta = await claudeSimulado(cuerpo);
     if (respuesta.fallo) return responder(res, 500, { type: "error", error: { type: "api_error", message: "Fallo simulado" } });

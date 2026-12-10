@@ -1,8 +1,9 @@
 import { ZONA } from "@/lib/agenda";
 import type { ErrorApi, NombreClave } from "@/lib/api-tipos";
 import { borrarClave, CLAVES_DESDE_EL_PANEL, clavesGuardadas, comprobarClaveClaude, guardarClave, nombreClaveVoz } from "@/lib/claves";
-import { modeloEfectivo } from "@/lib/configuracion";
-import { configuracionActiva } from "@/lib/configuracion-servidor";
+import { MODELOS, modeloEfectivo, type IdModelo } from "@/lib/configuracion";
+import { configuracionActiva, guardarCambios } from "@/lib/configuracion-servidor";
+import { log } from "@/lib/log";
 import { ErrorCrm, explicar, type CodigoError, type ErrorExplicado } from "@/lib/errores";
 import { appDelToken, caducidad, comprobarSecreto } from "@/lib/meta";
 import { modoWhatsApp } from "@/lib/modo-prueba";
@@ -83,10 +84,32 @@ function errorLanzado(error: unknown): Respuesta {
   return conCodigo(502, explicar(codigo === "red" ? "red" : "desconocido"));
 }
 
+/**
+ * La clave de Claude, en cuanto se pega. Si no tiene acceso al modelo elegido (pasa con algunas cuentas
+ * nuevas o con espacios de trabajo limitados), se prueba el otro modelo antes de rendirse: si entra,
+ * el asistente se queda con ese y la clave vale. Así nadie se atasca en la puesta en marcha por el modelo.
+ */
 async function claveClaude(valor: string): Promise<Respuesta> {
   const config = await configuracion();
   const modelo = config ? modeloEfectivo(config.sistema, process.env.MODELO) : undefined;
-  const r = await comprobarClaveClaude(valor, modelo);
+  let r = await comprobarClaveClaude(valor, modelo);
+  if (!r.ok && r.error.codigo === "claude.modelo" && config) {
+    for (const otro of MODELOS.filter((m: IdModelo) => m !== modelo)) {
+      const o = await comprobarClaveClaude(valor, otro);
+      if (!o.ok && o.error.codigo === "claude.modelo") continue;
+      if (o.ok || o.guardable) {
+        try {
+          await guardarCambios(config.perfil.id, { sistema: { asistente: { modelo: otro } } });
+          log(`La clave de Claude no tiene acceso a ${modelo ?? "el modelo elegido"}: el asistente pasa a ${otro}`);
+        } catch {
+          // Si no se puede cambiar el modelo, se sigue con el aviso de siempre.
+          break;
+        }
+      }
+      r = o;
+      break;
+    }
+  }
   if (r.ok) return guardar("ANTHROPIC_API_KEY", valor);
   if (r.guardable) return guardarConAviso("ANTHROPIC_API_KEY", valor, r.error);
   return conCodigo(r.error.codigo === "claude.clave" ? 400 : 502, r.error);
